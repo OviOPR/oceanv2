@@ -69,6 +69,24 @@ The system prompt requires a citation (source name + link), status and confidenc
 - **Reports:** add PDFs/Markdown to `data/docs` with provenance in `data/docs/sources.json`, then `pnpm ingest:docs`. Embeddings are computed locally (`multilingual-e5-small`, free, no key; first run downloads ~120 MB).
 - **Evals:** `pnpm --filter @ocean/web evals` runs the 15 cases in `apps/web/evals/chat.evals.json` (3 unanswerable) and grades citations, refusals and tool use. Each full run costs real API tokens; it prints the approximate cost.
 
+## Agents
+
+`apps/agents/src/agents` contains a small agent framework and a team of agents built on Claude tool use (Messages API):
+
+- **Framework** (`framework/run-agent.ts`): each agent has a name, system prompt, tools (zod-validated), model, effort, **max steps** and **budget (USD)**. Every model call and tool call is logged to `agent_runs` / `agent_steps` with tokens and cost. A run stops at its step or budget cap. Sub-agents run as child runs, and their cost counts against the parent's budget.
+- **Orchestrator** delegates to **Discovery** (finds relevant items in a source), **Analysis** (classifies and extracts an event; coordinates come from Nominatim geocoding, never from the model), **Connection** (nearby protected areas via PostGIS) and **Explainer** (short summary with sources).
+- **Safety:** all agent output is stored as `unverified` / `review_status = pending`. Single-source confidence is capped at 0.5. Agents can only write through their own narrow tools, and text from sources is treated as untrusted.
+- **Review:** analysts see runs, steps, costs and the review queue at `/admin/agents`. Approve publishes an event (`confirmed`); reject keeps it unverified (never public).
+
+```bash
+pnpm agents:run orchestrator "discover fixture"   # manual run on the test fixture feed
+pnpm agents:run orchestrator "summaries"          # explain events that lack summaries
+pnpm db:test-analyst                              # local analyst login for /admin (password in .env.local)
+pnpm inngest:dev                                  # local Inngest dev server (http://localhost:8288)
+```
+
+**Schedules (Inngest):** hourly discovery over scheduled sources and daily summaries (06:00 UTC), plus an `agents/run.requested` event for on-demand runs. Because they spend API credit, cron runs do nothing unless `AGENT_SCHEDULES_ENABLED=true`. The fixture source is never scheduled. A full fixture run costs about $0.20 on Claude Opus 5.5.
+
 ## Data ingestion
 
 Scripts live in `apps/agents/src/ingest`. Each source is idempotent (upsert on `source_name` + `external_id`) and logs its last run to `public.sources`.

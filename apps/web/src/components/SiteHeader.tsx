@@ -20,6 +20,11 @@ export async function SiteHeader() {
         </div>
         {session ? (
           <div className="flex items-center gap-3 text-sm sm:gap-4">
+            {session.role === "analyst" && (
+              <Link href="/admin/agents" className="text-tide hover:underline">
+                Admin
+              </Link>
+            )}
             <Link href="/account" className="hover:underline">
               <span className="hidden md:inline">{session.email}</span>
               <span className="md:hidden">Account</span>

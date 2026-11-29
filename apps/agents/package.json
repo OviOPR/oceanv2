@@ -11,16 +11,20 @@
     "ingest": "tsx src/ingest/run.ts",
     "ingest:all": "tsx src/ingest/run.ts all",
     "setup:copernicus": "python3 -m venv .venv && .venv/bin/pip install -q -r requirements.txt",
-    "ingest:docs": "tsx src/docs/ingest-docs.ts"
+    "ingest:docs": "tsx src/docs/ingest-docs.ts",
+    "agents:run": "tsx src/agents/cli.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
     "@ocean/embeddings": "workspace:^",
     "@ocean/shared": "workspace:*",
     "dotenv": "^16.4.0",
     "fflate": "^0.8.2",
+    "inngest": "^4.27.0",
     "pdf-parse": "1.1.1",
     "postgres": "^3.4.0",
-    "zod": "^3.25.0"
+    "zod": "^3.25.0",
+    "zod-to-json-schema": "^3.25.0"
   },
   "devDependencies": {
     "tsx": "^4.20.0"

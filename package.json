@@ -24,7 +24,10 @@
     "db:env": "node scripts/db-env.mjs",
     "ingest": "pnpm --filter @ocean/agents ingest",
     "ingest:all": "pnpm --filter @ocean/agents ingest:all",
-    "ingest:docs": "pnpm --filter @ocean/agents ingest:docs"
+    "ingest:docs": "pnpm --filter @ocean/agents ingest:docs",
+    "agents:run": "pnpm --filter @ocean/agents agents:run",
+    "inngest:dev": "npx --yes inngest-cli@1.53.0 dev --no-discovery -u http://localhost:8787/api/inngest",
+    "db:test-analyst": "node scripts/test-analyst.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",

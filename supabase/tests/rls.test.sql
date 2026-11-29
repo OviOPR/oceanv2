@@ -24,8 +24,8 @@ select is(
 -- Fixtures (as postgres)
 -- ---------------------------------------------------------------------------
 insert into auth.users (id, email) values
-  ('00000000-0000-0000-0000-00000000000a', 'member@test.local'),
-  ('00000000-0000-0000-0000-00000000000b', 'analyst@test.local');
+  ('00000000-0000-0000-0000-00000000000a', 'rls-member@test.local'),
+  ('00000000-0000-0000-0000-00000000000b', 'rls-analyst@test.local');
 
 select is((select count(*)::int from public.profiles
            where id in ('00000000-0000-0000-0000-00000000000a',

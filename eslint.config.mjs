@@ -11,6 +11,7 @@ export default tseslint.config(
       "**/.next/**",
       "**/dist/**",
       "**/coverage/**",
+      "**/.venv/**",
       "**/next-env.d.ts",
     ],
   },

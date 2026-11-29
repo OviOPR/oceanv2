@@ -45,6 +45,27 @@ update public.profiles set role = 'analyst'
 where id = (select id from auth.users where email = 'you@example.org');
 ```
 
+## Data ingestion
+
+Scripts live in `apps/agents/src/ingest`. Each source is idempotent (upsert on `source_name` + `external_id`) and logs its last run to `public.sources`.
+
+```bash
+pnpm ingest:all          # all sources; ones missing keys are skipped, not failed
+pnpm ingest wdpa obis    # selected sources
+INGEST_REGIONS=black_sea pnpm ingest:all   # limit regions (black_sea, mediterranean)
+```
+
+| Source                                                                                                                                                                         | Table                                                                | Key / registration                                                                                                           | Licence (summary — check before public launch)                                                                     |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| [WDPA / Protected Planet](https://www.protectedplanet.net/) via UNEP-WCMC's public map service                                                                                 | `marine_protected_areas`                                             | None                                                                                                                         | WDPA Terms of Use: **non-commercial** use without permission; no redistribution of raw data; attribution required. |
+| [OBIS](https://obis.org/)                                                                                                                                                      | `species_observations` (sample: 5,000 records per region since 2015) | None                                                                                                                         | Per dataset (CC0 / CC BY / **CC BY-NC**); each dataset's licence and citation is stored in `datasets`.             |
+| [Global Fishing Watch](https://globalfishingwatch.org/our-apis/) 4Wings API                                                                                                    | `fishing_activity` (0.1° cells, last full year, per gear type)       | Free token → `GFW_API_TOKEN`                                                                                                 | **CC BY-NC 4.0** (non-commercial). Show "Powered by Global Fishing Watch".                                         |
+| [Copernicus Marine](https://marine.copernicus.eu/) — OSTIA SST ([doi](https://doi.org/10.48670/moi-00168)), GlobColour chlorophyll ([doi](https://doi.org/10.48670/moi-00281)) | `ocean_conditions` (0.25° monthly means)                             | Free account → `COPERNICUS_USER`, `COPERNICUS_PASSWORD`; plus `pnpm --filter @ocean/agents setup:copernicus` (Python ≥ 3.10) | Free, any use incl. commercial; credit "Generated using E.U. Copernicus Marine Service Information" + DOIs.        |
+
+Because WDPA, GFW and some OBIS datasets are non-commercial, **the public site must stay non-commercial** unless permissions are obtained. Attribution for every source is stored in `sources.attribution` and `datasets.attribution` for the Phase 8 licences page.
+
+Reference datasets from these publishers are stored with `status = 'confirmed'` (confidence 0.8–0.95 by source). Agent output (Phase 5+) is always `unverified` until reviewed.
+
 ## Scripts
 
 | Command          | Does                       |

@@ -19,3 +19,7 @@ supabase/.temp
 
 .vercel
 *.log
+
+# python venv (Copernicus toolbox)
+.venv/
+__pycache__/

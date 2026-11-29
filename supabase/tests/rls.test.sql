@@ -2,7 +2,7 @@
 -- All rows below are labeled test fixtures and are rolled back at the end.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(28);
+select plan(29);
 
 -- ---------------------------------------------------------------------------
 -- Structure: every data table has RLS on and exactly the expected policies.
@@ -12,7 +12,8 @@ select policies_are('public', t,
   t || ' has the standard data policies')
 from unnest(array[
   'datasets', 'marine_protected_areas', 'species_observations', 'fishing_activity',
-  'pressure_events', 'waste_hotspots', 'conflict_incidents', 'document_chunks'
+  'pressure_events', 'waste_hotspots', 'conflict_incidents', 'document_chunks',
+  'ocean_conditions'
 ]) as t;
 
 select is(

@@ -26,6 +26,7 @@ const values = {
   SUPABASE_URL: url,
   SUPABASE_ANON_KEY: anon,
   SUPABASE_SERVICE_ROLE_KEY: service,
+  ...(status.DB_URL ? { DATABASE_URL: status.DB_URL } : {}),
 };
 
 const path = ".env.local";

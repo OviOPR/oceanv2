@@ -32,6 +32,8 @@ docs/             SECURITY.md, DEPLOY.md, etc. (later phases)
 - `pnpm dev` — run web (http://localhost:3000) and agents in watch mode
 - `pnpm lint` / `pnpm typecheck` / `pnpm test` / `pnpm format`
 - Filter one package: `pnpm --filter @ocean/web <script>`
+- Local DB: `pnpm db:start` / `db:test` / `db:env` (needs Docker/OrbStack)
+- Ingestion: `pnpm ingest:all` or `pnpm ingest <source>`; sources in `apps/agents/src/ingest/sources`, idempotent upserts on `(source_name, external_id)`
 
 ## Roles
 
@@ -39,7 +41,7 @@ docs/             SECURITY.md, DEPLOY.md, etc. (later phases)
 
 ## Core data rule (non-negotiable)
 
-Every data object carries `source_url`, `source_name`, `retrieved_at`, `confidence` (0–1) and `status` (`unverified | corroborated | confirmed`). The canonical type is `Provenance` in `packages/shared`. The assistant cites these; if data doesn't cover a question it says so. Agent output is written as `unverified` and is never shown publicly until `corroborated` or `confirmed`.
+Every data object carries `source_url`, `source_name`, `retrieved_at`, `confidence` (0–1) and `status` (`unverified | corroborated | confirmed`). The canonical type is `Provenance` in `packages/shared`. The assistant cites these; if data doesn't cover a question it says so. Agent output is written as `unverified` and is never shown publicly until `corroborated` or `confirmed`. Reference datasets from authoritative publishers (WDPA, OBIS, GFW, Copernicus) are ingested as `confirmed`.
 
 ## Conventions
 

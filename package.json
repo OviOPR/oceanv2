@@ -21,7 +21,9 @@
     "db:status": "supabase status",
     "db:reset": "supabase db reset",
     "db:test": "supabase test db",
-    "db:env": "node scripts/db-env.mjs"
+    "db:env": "node scripts/db-env.mjs",
+    "ingest": "pnpm --filter @ocean/agents ingest",
+    "ingest:all": "pnpm --filter @ocean/agents ingest:all"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",

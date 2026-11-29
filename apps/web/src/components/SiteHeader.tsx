@@ -6,10 +6,15 @@ export async function SiteHeader() {
 
   return (
     <header className="border-tide/20 border-b">
-      <nav className="mx-auto flex max-w-4xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-        <Link href="/" className="font-semibold">
-          Ocean Intelligence
-        </Link>
+      <nav className="h-13 mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+        <div className="flex items-center gap-5">
+          <Link href="/" className="font-semibold">
+            Ocean Intelligence
+          </Link>
+          <Link href="/map" className="text-foam/80 text-sm hover:underline">
+            Map
+          </Link>
+        </div>
         {session ? (
           <div className="flex items-center gap-4 text-sm">
             <Link href="/account" className="hover:underline">

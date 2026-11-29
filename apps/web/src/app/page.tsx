@@ -1,4 +1,5 @@
 import { PUBLIC_STATUSES } from "@ocean/shared";
+import Link from "next/link";
 import { SECTIONS } from "@/lib/sections";
 
 export default function Home() {
@@ -18,7 +19,16 @@ export default function Home() {
           <li key={s.title} className="bg-deep/60 border-tide/30 rounded-xl border p-5">
             <h2 className="font-semibold">{s.title}</h2>
             <p className="text-foam/70 mt-2 text-sm">{s.description}</p>
-            <p className="text-tide mt-4 text-xs">Coming in phase {s.phase}</p>
+            {s.href ? (
+              <Link
+                href={s.href}
+                className="text-tide mt-4 inline-block text-sm font-semibold underline"
+              >
+                Open the map →
+              </Link>
+            ) : (
+              <p className="text-tide mt-4 text-xs">Coming in phase {s.phase}</p>
+            )}
           </li>
         ))}
       </ul>

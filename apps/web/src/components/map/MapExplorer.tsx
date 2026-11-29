@@ -1,0 +1,225 @@
+"use client";
+
+import { MAP_LAYER_IDS, type MapLayerId } from "@ocean/shared";
+import type { PickingInfo } from "@deck.gl/core";
+import { GeoJsonLayer } from "@deck.gl/layers";
+import { MapboxOverlay } from "@deck.gl/mapbox";
+import maplibregl from "maplibre-gl";
+import "maplibre-gl/dist/maplibre-gl.css";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { LAYERS, OVERLAP_LAYER, type LayerConfig } from "@/lib/map/layers";
+import type { LayerState, MapFeature, MapFeatureCollection, Selection } from "@/lib/map/types";
+import { FeatureDrawer } from "./FeatureDrawer";
+import { LayerPanel } from "./LayerPanel";
+
+// Free OpenStreetMap-based vector tiles, no API key (https://openfreemap.org).
+const BASEMAP_STYLE = "https://tiles.openfreemap.org/styles/fiord";
+const INITIAL_VIEW = { center: [24, 39] as [number, number], zoom: 4 };
+const DATA_ATTRIBUTION =
+  "Protected areas: UNEP-WCMC & IUCN (WDPA) · Species: OBIS · Fishing: Global Fishing Watch";
+
+type LayerKey = MapLayerId | "overlap";
+const EMPTY: LayerState = { data: null, loading: false, error: null };
+
+function boundsToBbox(map: maplibregl.Map): string {
+  const b = map.getBounds();
+  const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+  return [
+    clamp(b.getWest(), -180, 180),
+    clamp(b.getSouth(), -90, 90),
+    clamp(b.getEast(), -180, 180),
+    clamp(b.getNorth(), -90, 90),
+  ]
+    .map((n) => n.toFixed(2))
+    .join(",");
+}
+
+function endpoint(key: LayerKey, bbox: string) {
+  return key === "overlap" ? `/api/map/overlap?bbox=${bbox}` : `/api/map/${key}?bbox=${bbox}`;
+}
+
+function toDeckLayer(
+  config: LayerConfig,
+  data: MapFeatureCollection,
+  onClick: (info: PickingInfo<MapFeature>) => void,
+) {
+  const [r, g, b] = config.color;
+  const overlap = config.id === "overlap";
+  return new GeoJsonLayer<MapFeature["properties"]>({
+    id: config.id,
+    // deck.gl accepts GeoJSON FeatureCollections directly.
+    data: data as never,
+    pickable: true,
+    autoHighlight: true,
+    highlightColor: [255, 255, 255, 90],
+    stroked: true,
+    filled: true,
+    pointType: "circle",
+    pointRadiusUnits: "pixels",
+    getPointRadius: (f) => config.radius?.(f.properties ?? {}) ?? 4,
+    getFillColor: overlap
+      ? [213, 94, 0, 90]
+      : config.kind === "polygon"
+        ? [r, g, b, 45]
+        : [r, g, b, 220],
+    getLineColor: overlap
+      ? [255, 255, 255, 255]
+      : config.kind === "polygon"
+        ? [r, g, b, 200]
+        : [5, 33, 58, 220],
+    lineWidthUnits: "pixels",
+    getLineWidth: overlap ? 2.5 : 1,
+    onClick: onClick as never,
+  });
+}
+
+export default function MapExplorer() {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<maplibregl.Map | null>(null);
+  const overlayRef = useRef<MapboxOverlay | null>(null);
+  const aborts = useRef(new Map<LayerKey, AbortController>());
+
+  const [visible, setVisible] = useState<Record<LayerKey, boolean>>(() => ({
+    ...(Object.fromEntries(MAP_LAYER_IDS.map((id) => [id, LAYERS[id].defaultVisible])) as Record<
+      MapLayerId,
+      boolean
+    >),
+    overlap: false,
+  }));
+  const [layers, setLayers] = useState<Partial<Record<LayerKey, LayerState>>>({});
+  const [bbox, setBbox] = useState<string | null>(null);
+  const [selection, setSelection] = useState<Selection | null>(null);
+  const [mapError, setMapError] = useState<string | null>(null);
+
+  // Create the map once.
+  useEffect(() => {
+    if (!containerRef.current) return;
+    const map = new maplibregl.Map({
+      container: containerRef.current,
+      style: BASEMAP_STYLE,
+      center: INITIAL_VIEW.center,
+      zoom: INITIAL_VIEW.zoom,
+      attributionControl: { compact: true, customAttribution: DATA_ATTRIBUTION },
+    });
+    map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");
+    const overlay = new MapboxOverlay({
+      interleaved: false,
+      layers: [],
+      getCursor: ({ isHovering, isDragging }) =>
+        isDragging ? "grabbing" : isHovering ? "pointer" : "grab",
+    });
+    map.addControl(overlay);
+    mapRef.current = map;
+    overlayRef.current = overlay;
+
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const update = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => setBbox(boundsToBbox(map)), 250);
+    };
+    map.on("load", () => {
+      // Keep the (long) data attribution collapsed on phones; it opens on tap.
+      if (window.matchMedia("(max-width: 639px)").matches) {
+        containerRef.current
+          ?.querySelector(".maplibregl-ctrl-attrib")
+          ?.classList.remove("maplibregl-compact-show");
+      }
+      update();
+    });
+    map.on("moveend", update);
+    map.on("error", (e) => {
+      if (!map.loaded()) setMapError(e.error?.message ?? "The base map failed to load.");
+    });
+
+    return () => {
+      clearTimeout(timer);
+      map.remove();
+      mapRef.current = null;
+      overlayRef.current = null;
+    };
+  }, []);
+
+  // Fetch every visible layer for the current view.
+  useEffect(() => {
+    if (!bbox) return;
+    const keys = (Object.keys(visible) as LayerKey[]).filter((k) => visible[k]);
+    for (const key of keys) {
+      aborts.current.get(key)?.abort();
+      const controller = new AbortController();
+      aborts.current.set(key, controller);
+      setLayers((s) => ({ ...s, [key]: { ...(s[key] ?? EMPTY), loading: true, error: null } }));
+      fetch(endpoint(key, bbox), { signal: controller.signal })
+        .then(async (res) => {
+          if (!res.ok)
+            throw new Error((await res.json().catch(() => null))?.error ?? `HTTP ${res.status}`);
+          return (await res.json()) as MapFeatureCollection;
+        })
+        .then((data) => setLayers((s) => ({ ...s, [key]: { data, loading: false, error: null } })))
+        .catch((err: unknown) => {
+          if (controller.signal.aborted) return;
+          const message = err instanceof Error ? err.message : "Failed to load";
+          setLayers((s) => ({
+            ...s,
+            [key]: { ...(s[key] ?? EMPTY), loading: false, error: message },
+          }));
+        });
+    }
+  }, [bbox, visible]);
+
+  const onPick = useCallback((info: PickingInfo<MapFeature>) => {
+    if (info.object && info.layer) setSelection({ layerId: info.layer.id, feature: info.object });
+  }, []);
+
+  // Render order: polygons first, overlap above them, points on top.
+  const deckLayers = useMemo(() => {
+    const order: LayerKey[] = [
+      "protected_areas",
+      "overlap",
+      "fishing",
+      "species",
+      "pressure",
+      "waste",
+      "conflict",
+    ];
+    return order
+      .filter((k) => visible[k] && layers[k]?.data)
+      .map((k) =>
+        toDeckLayer(k === "overlap" ? OVERLAP_LAYER : LAYERS[k], layers[k]!.data!, onPick),
+      );
+  }, [visible, layers, onPick]);
+
+  useEffect(() => {
+    overlayRef.current?.setProps({ layers: deckLayers });
+  }, [deckLayers]);
+
+  const toggle = (key: LayerKey) => setVisible((v) => ({ ...v, [key]: !v[key] }));
+
+  return (
+    <div className="relative h-full w-full overflow-hidden">
+      {/* MapLibre forces position:relative on its container, so size it via a wrapper. */}
+      <div className="absolute inset-0">
+        <div ref={containerRef} className="h-full w-full" aria-label="Ocean map" role="region" />
+      </div>
+      {mapError && (
+        <p
+          role="alert"
+          className="absolute left-1/2 top-3 z-20 -translate-x-1/2 rounded-lg bg-red-950/90 px-3 py-2 text-sm text-red-100"
+        >
+          {mapError}
+        </p>
+      )}
+      <LayerPanel visible={visible} layers={layers} onToggle={toggle} />
+      {selection && (
+        <FeatureDrawer
+          selection={selection}
+          config={
+            selection.layerId === "overlap"
+              ? OVERLAP_LAYER
+              : LAYERS[selection.layerId as MapLayerId]
+          }
+          onClose={() => setSelection(null)}
+        />
+      )}
+    </div>
+  );
+}

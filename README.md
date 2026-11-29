@@ -45,6 +45,12 @@ update public.profiles set role = 'analyst'
 where id = (select id from auth.users where email = 'you@example.org');
 ```
 
+## Map
+
+`/map` shows MapLibre + deck.gl layers over free OpenFreeMap (OpenStreetMap) tiles: protected areas, species observations, fishing activity, pressure events, waste hotspots and conflict incidents, plus a **pressure × protection hotspots** view. Click any feature for its details, source link, confidence and status.
+
+Data comes from `GET /api/map/:layer?bbox=minLon,minLat,maxLon,maxLat` and `GET /api/map/overlap?bbox=…` (GeoJSON). Both call SECURITY INVOKER Postgres functions (`map_features`, `overlap_pressure_protection`), so row-level security decides what each visitor sees. Anonymous visitors get only verified data; analysts also get unverified rows.
+
 ## Data ingestion
 
 Scripts live in `apps/agents/src/ingest`. Each source is idempotent (upsert on `source_name` + `external_id`) and logs its last run to `public.sources`.

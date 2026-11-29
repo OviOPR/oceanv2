@@ -24,7 +24,7 @@ export default function Home() {
                 href={s.href}
                 className="text-tide mt-4 inline-block text-sm font-semibold underline"
               >
-                Open the map →
+                {s.href === "/map" ? "Open the map →" : "Ask a question →"}
               </Link>
             ) : (
               <p className="text-tide mt-4 text-xs">Coming in phase {s.phase}</p>

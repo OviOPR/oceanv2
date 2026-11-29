@@ -10,12 +10,15 @@
     "test": "vitest run",
     "ingest": "tsx src/ingest/run.ts",
     "ingest:all": "tsx src/ingest/run.ts all",
-    "setup:copernicus": "python3 -m venv .venv && .venv/bin/pip install -q -r requirements.txt"
+    "setup:copernicus": "python3 -m venv .venv && .venv/bin/pip install -q -r requirements.txt",
+    "ingest:docs": "tsx src/docs/ingest-docs.ts"
   },
   "dependencies": {
+    "@ocean/embeddings": "workspace:^",
     "@ocean/shared": "workspace:*",
     "dotenv": "^16.4.0",
     "fflate": "^0.8.2",
+    "pdf-parse": "1.1.1",
     "postgres": "^3.4.0",
     "zod": "^3.25.0"
   },

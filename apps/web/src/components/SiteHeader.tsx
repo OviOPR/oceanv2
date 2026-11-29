@@ -6,20 +6,24 @@ export async function SiteHeader() {
 
   return (
     <header className="border-tide/20 border-b">
-      <nav className="h-13 mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
-        <div className="flex items-center gap-5">
-          <Link href="/" className="font-semibold">
+      <nav className="h-13 mx-auto flex max-w-6xl items-center justify-between gap-3 whitespace-nowrap px-4 py-3 sm:px-6">
+        <div className="flex items-center gap-3 sm:gap-5">
+          <Link href="/" className="text-sm font-semibold sm:text-base">
             Ocean Intelligence
           </Link>
           <Link href="/map" className="text-foam/80 text-sm hover:underline">
             Map
           </Link>
+          <Link href="/chat" className="text-foam/80 text-sm hover:underline">
+            Assistant
+          </Link>
         </div>
         {session ? (
-          <div className="flex items-center gap-4 text-sm">
+          <div className="flex items-center gap-3 text-sm sm:gap-4">
             <Link href="/account" className="hover:underline">
-              {session.email}
-              <span className="text-tide ml-2 capitalize">({session.role})</span>
+              <span className="hidden md:inline">{session.email}</span>
+              <span className="md:hidden">Account</span>
+              <span className="text-tide ml-2 hidden capitalize sm:inline">({session.role})</span>
             </Link>
             <form action="/auth/signout" method="post">
               <button type="submit" className="text-foam/80 hover:underline">
@@ -28,13 +32,13 @@ export async function SiteHeader() {
             </form>
           </div>
         ) : (
-          <div className="flex items-center gap-4 text-sm">
+          <div className="flex items-center gap-3 text-sm sm:gap-4">
             <Link href="/login" className="hover:underline">
               Log in
             </Link>
             <Link
               href="/signup"
-              className="bg-tide text-abyss rounded-lg px-3 py-1.5 font-semibold"
+              className="bg-tide text-abyss hidden rounded-lg px-3 py-1.5 font-semibold sm:inline-block"
             >
               Sign up
             </Link>

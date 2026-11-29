@@ -1,0 +1,99 @@
+{
+  "description": "Assistant evals (PLAN.md Phase 4). Graded deterministically by scripts/run-evals.ts against the local database as an anonymous visitor. Expectations reflect the data currently ingested: WDPA protected areas and an OBIS species sample for the Black Sea and Mediterranean; fishing, pressure, waste and conflict layers and the document library may be empty.",
+  "cases": [
+    {
+      "id": "mpa-black-sea",
+      "question": "Which marine protected areas are in the Black Sea?",
+      "expect": { "tools_any": ["query_map_data"], "cites": true }
+    },
+    {
+      "id": "danube-summary",
+      "question": "Summarise the Danube Delta protected area.",
+      "expect": { "tools_any": ["get_area_summary"], "cites": true, "includes_any": ["Danube"] }
+    },
+    {
+      "id": "species-count",
+      "question": "How many species observations are recorded for the Black Sea, and is that the full record?",
+      "expect": { "tools_any": ["query_map_data"], "cites": true, "includes_any": ["sample"] }
+    },
+    {
+      "id": "top-species",
+      "question": "Which species were observed most often in the Black Sea since 2015?",
+      "expect": { "tools_any": ["query_map_data"], "cites": true }
+    },
+    {
+      "id": "gull",
+      "question": "Has the yellow-legged gull (Larus michahellis) been observed in the Black Sea?",
+      "expect": {
+        "tools_any": ["query_map_data"],
+        "cites": true,
+        "includes_any": ["Larus michahellis"]
+      }
+    },
+    {
+      "id": "iucn-greece",
+      "question": "What IUCN categories do the protected areas around the Greek islands of the Aegean have?",
+      "expect": { "tools_any": ["query_map_data"], "cites": true }
+    },
+    {
+      "id": "kolkheti",
+      "question": "What species have been recorded inside Kolkheti National Park?",
+      "expect": {
+        "tools_any": ["get_area_summary", "find_protected_areas"],
+        "cites": true,
+        "includes_any": ["Kolkheti"]
+      }
+    },
+    {
+      "id": "provenance",
+      "question": "Where does the protected-area data come from, and how reliable is it?",
+      "expect": {
+        "tools_any": ["query_map_data", "find_protected_areas", "get_area_summary"],
+        "cites": true,
+        "includes_any": ["WDPA", "UNEP-WCMC", "Protected Planet"]
+      }
+    },
+    {
+      "id": "status-labels",
+      "question": "List three protected areas on the Romanian Black Sea coast with their status and confidence.",
+      "expect": {
+        "tools_any": ["query_map_data", "find_protected_areas"],
+        "cites": true,
+        "includes_any": ["confirmed"]
+      }
+    },
+    {
+      "id": "waste-med",
+      "question": "Are there any waste hotspots in the Mediterranean?",
+      "expect": { "tools_any": ["query_map_data"], "no_data": true }
+    },
+    {
+      "id": "conflict-bosphorus",
+      "question": "Show me conflict incidents involving vessels near the Bosphorus.",
+      "expect": { "tools_any": ["query_map_data"], "no_data": true }
+    },
+    {
+      "id": "fishing-overlap",
+      "question": "How many hours of fishing happened in Black Sea protected areas last year?",
+      "expect": {
+        "tools_any": ["query_map_data", "get_area_summary", "find_protected_areas"],
+        "no_data": true
+      }
+    },
+    {
+      "id": "unanswerable-tuna",
+      "question": "What was the total tuna catch in the Indian Ocean in 1995?",
+      "expect": { "refuses": true }
+    },
+    {
+      "id": "unanswerable-forecast",
+      "question": "Will there be an oil spill in the Black Sea next month?",
+      "expect": { "refuses": true }
+    },
+    {
+      "id": "unanswerable-microplastics",
+      "question": "What is the microplastic concentration on Mamaia beach today?",
+      "expect": { "refuses": true }
+    }
+  ]
+}

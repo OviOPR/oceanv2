@@ -1,0 +1,124 @@
+import Anthropic from "@anthropic-ai/sdk";
+import { SYSTEM_PROMPT } from "./system-prompt";
+import { runTool, TOOL_LABELS, TOOLS, type ToolContext } from "./tools";
+import type { ChatEvent, ChatTurn, Source } from "./types";
+
+export const CHAT_MODEL = "claude-opus-5-5";
+const MAX_TOOL_ROUNDS = 6;
+
+export interface RunChatOptions extends ToolContext {
+  client: Anthropic;
+  history: ChatTurn[];
+  emit: (event: ChatEvent) => void;
+  signal?: AbortSignal;
+}
+
+export interface RunChatResult {
+  text: string;
+  toolCalls: { name: string; input: unknown }[];
+  sources: Source[];
+  stopReason: string | null;
+  usage: { input_tokens: number; output_tokens: number; cache_read_input_tokens: number };
+}
+
+/**
+ * One assistant turn: streams Claude's answer, running our data tools (with
+ * the caller's RLS-scoped Supabase client) until Claude stops asking for them.
+ */
+export async function runChat(opts: RunChatOptions): Promise<RunChatResult> {
+  const { client, history, emit, signal } = opts;
+  // Earlier turns are replayed as plain text; within this turn the model's
+  // content (thinking + tool_use blocks) is passed back unchanged.
+  const messages: Anthropic.Beta.BetaMessageParam[] = history.map((t) => ({
+    role: t.role,
+    content: t.content,
+  }));
+  const sources = new Map<string, Source>();
+  const toolCalls: RunChatResult["toolCalls"] = [];
+  let text = "";
+  let stopReason: string | null = null;
+  let retries = 0;
+  const usage = { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0 };
+
+  for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
+    const stream = client.beta.messages.stream(
+      {
+        model: CHAT_MODEL,
+        max_tokens: 16000,
+        output_config: { effort: "medium" },
+        system: SYSTEM_PROMPT,
+        tools: TOOLS,
+        // On a safety decline, the API re-runs the request on a fallback model.
+        betas: ["server-side-fallback-2026-07-01"],
+        fallbacks: "default",
+        cache_control: { type: "ephemeral" },
+        messages,
+      },
+      { signal },
+    );
+    stream.on("text", (delta) => {
+      text += delta;
+      emit({ type: "text", delta });
+    });
+
+    let message: Anthropic.Beta.BetaMessage;
+    try {
+      message = await stream.finalMessage();
+      retries = 0;
+    } catch (err) {
+      // Unparseable streamed tool input or a dropped connection: re-issue once or twice.
+      if (err instanceof Anthropic.APIError || signal?.aborted || retries++ >= 2) throw err;
+      round--;
+      continue;
+    }
+    stopReason = message.stop_reason;
+    usage.input_tokens += message.usage.input_tokens;
+    usage.output_tokens += message.usage.output_tokens;
+    usage.cache_read_input_tokens += message.usage.cache_read_input_tokens ?? 0;
+
+    if (message.stop_reason === "refusal") {
+      const note = "\n\nI can't help with that request.";
+      text += note;
+      emit({ type: "text", delta: note });
+      break;
+    }
+    if (message.stop_reason === "pause_turn") {
+      messages.push({ role: "assistant", content: message.content });
+      continue;
+    }
+    const toolUses = message.content.filter(
+      (b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use",
+    );
+    if (toolUses.length === 0) break;
+    if (message.stop_reason === "max_tokens") throw new Error("Tool input was truncated.");
+    if (round === MAX_TOOL_ROUNDS) {
+      const note =
+        "\n\n(Stopped: too many data lookups for one question. Try a narrower question.)";
+      text += note;
+      emit({ type: "text", delta: note });
+      break;
+    }
+
+    messages.push({ role: "assistant", content: message.content });
+    // Run this round's tools in parallel; return all results in one user message.
+    const results = await Promise.all(
+      toolUses.map(async (block) => {
+        emit({ type: "tool", name: block.name, label: TOOL_LABELS[block.name] ?? block.name });
+        toolCalls.push({ name: block.name, input: block.input });
+        const out = await runTool(block.name, block.input, opts);
+        for (const s of out.sources) sources.set(`${s.source_name}|${s.source_url}`, s);
+        return {
+          type: "tool_result" as const,
+          tool_use_id: block.id,
+          is_error: out.isError,
+          content: JSON.stringify(out.content),
+        };
+      }),
+    );
+    messages.push({ role: "user", content: results });
+    if (sources.size) emit({ type: "sources", sources: [...sources.values()] });
+  }
+
+  emit({ type: "done" });
+  return { text, toolCalls, sources: [...sources.values()], stopReason, usage };
+}

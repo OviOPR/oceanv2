@@ -13,7 +13,9 @@ loadEnvConfig(
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
-  transpilePackages: ["@ocean/shared"],
+  transpilePackages: ["@ocean/shared", "@ocean/embeddings"],
+  // Native/ONNX packages used by local embeddings must not be bundled.
+  serverExternalPackages: ["@huggingface/transformers", "onnxruntime-node", "sharp"],
 };
 
 export default nextConfig;

@@ -8,13 +8,17 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "next typegen && tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "evals": "tsx scripts/run-evals.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
     "@deck.gl/core": "~9.4.2",
     "@deck.gl/layers": "~9.4.2",
     "@deck.gl/mapbox": "~9.4.2",
+    "@huggingface/transformers": "~3.8.1",
     "@next/env": "~15.5.29",
+    "@ocean/embeddings": "workspace:^",
     "@ocean/shared": "workspace:*",
     "@supabase/ssr": "^0.12.0",
     "@supabase/supabase-js": "^2.119.0",
@@ -22,12 +26,14 @@
     "next": "^15.5.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0",
+    "server-only": "^0.0.1",
     "zod": "^3.25.0"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "~4.1.18",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
-    "tailwindcss": "~4.1.18"
+    "tailwindcss": "~4.1.18",
+    "tsx": "^4.20.0"
   }
 }

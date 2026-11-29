@@ -51,6 +51,24 @@ where id = (select id from auth.users where email = 'you@example.org');
 
 Data comes from `GET /api/map/:layer?bbox=minLon,minLat,maxLon,maxLat` and `GET /api/map/overlap?bbox=…` (GeoJSON). Both call SECURITY INVOKER Postgres functions (`map_features`, `overlap_pressure_protection`), so row-level security decides what each visitor sees. Anonymous visitors get only verified data; analysts also get unverified rows.
 
+## Assistant
+
+`/chat` streams answers from `POST /api/chat`. Claude (Opus 5.5) uses tools that read only our data, with the visitor's own row-level security:
+
+| Tool                                        | Reads                                                                                       |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `query_map_data`                            | One map layer in a region/bbox, with optional filters → counts, breakdown, example features |
+| `search_documents`                          | Semantic search over `document_chunks` (report library)                                     |
+| `find_protected_areas` → `get_area_summary` | A protected area and what is observed inside it                                             |
+| `get_event`                                 | One feature by layer and id                                                                 |
+
+The system prompt requires a citation (source name + link), status and confidence for every claim, and the reply "The dataset does not cover this." when the data has no answer. Text inside tool results is treated as untrusted data. Server-side model fallbacks are enabled for safety declines.
+
+- **Key:** set `ANTHROPIC_API_KEY` in `.env.local` (paid per use).
+- **Rate limits:** guests get 10 questions per hour per IP (IPs are stored only as salted hashes), signed-in users 60. Tune with `CHAT_RATE_LIMIT_ANON` and `CHAT_RATE_LIMIT_MEMBER`.
+- **Reports:** add PDFs/Markdown to `data/docs` with provenance in `data/docs/sources.json`, then `pnpm ingest:docs`. Embeddings are computed locally (`multilingual-e5-small`, free, no key; first run downloads ~120 MB).
+- **Evals:** `pnpm --filter @ocean/web evals` runs the 15 cases in `apps/web/evals/chat.evals.json` (3 unanswerable) and grades citations, refusals and tool use. Each full run costs real API tokens; it prints the approximate cost.
+
 ## Data ingestion
 
 Scripts live in `apps/agents/src/ingest`. Each source is idempotent (upsert on `source_name` + `external_id`) and logs its last run to `public.sources`.

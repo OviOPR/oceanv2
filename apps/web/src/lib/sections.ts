@@ -16,6 +16,7 @@ export const SECTIONS: readonly Section[] = [
     title: "Assistant",
     description: "Answers grounded only in our datasets, with citations and confidence.",
     phase: 4,
+    href: "/chat",
   },
   {
     title: "Agents",

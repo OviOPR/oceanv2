@@ -2,7 +2,7 @@
 -- test area (South Atlantic); everything rolls back.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(11);
+select plan(12);
 
 insert into public.marine_protected_areas
   (external_id, name, geom, source_url, source_name, retrieved_at, confidence, status)
@@ -39,6 +39,10 @@ select is(
 select ok(
   (public.area_summary((select id from public.find_protected_areas('Assistant Test')))->'area') ?& array['source_url', 'source_name', 'confidence', 'status'],
   'area_summary carries the area provenance');
+
+select ok(
+  (public.area_summary((select id from public.find_protected_areas('Assistant Test')))->'species'->'sources'->0) ?& array['source_url', 'status', 'confidence'],
+  'area_summary species sources carry status and confidence');
 
 select is(
   public.get_map_feature('species', (select id from public.species_observations where external_id = 'asst-sp-1'))->'properties'->>'scientific_name',

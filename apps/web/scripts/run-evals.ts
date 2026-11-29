@@ -9,14 +9,20 @@ import { readFileSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import Anthropic from "@anthropic-ai/sdk";
-import { loadEnvConfig } from "@next/env";
+import nextEnv from "@next/env"; // CommonJS package: no named ESM exports
 import { embedQuery } from "@ocean/embeddings";
 import { createClient } from "@supabase/supabase-js";
+import WebSocket from "ws";
 import { gradeCase, type EvalCase } from "../src/lib/chat/grade";
 import { runChat } from "../src/lib/chat/run-chat";
 
 const here = dirname(fileURLToPath(import.meta.url));
-loadEnvConfig(resolve(here, "../../.."));
+nextEnv.loadEnvConfig(resolve(here, "../../.."));
+
+if (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) {
+  console.error("ANTHROPIC_API_KEY is not set in .env.local at the repository root.");
+  process.exit(1);
+}
 
 // Claude Opus 5.5 list prices, USD per million tokens (cache reads $0.20).
 const PRICE = { input: 4, output: 20, cacheRead: 0.2 };
@@ -35,6 +41,8 @@ async function main() {
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
       auth: { persistSession: false },
+      // Node < 22 has no global WebSocket; supabase-js needs one for realtime.
+      realtime: { transport: WebSocket as never },
     },
   );
   const client = new Anthropic();

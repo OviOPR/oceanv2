@@ -33,7 +33,9 @@
     "@tailwindcss/postcss": "~4.1.18",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
+    "@types/ws": "^8.5.0",
     "tailwindcss": "~4.1.18",
-    "tsx": "^4.20.0"
+    "tsx": "^4.20.0",
+    "ws": "^8.18.0"
   }
 }

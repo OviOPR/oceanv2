@@ -20,6 +20,8 @@ function Inlines({ items }: { items: Inline[] }) {
             );
           case "bold":
             return <strong key={i}>{it.text}</strong>;
+          case "italic":
+            return <em key={i}>{it.text}</em>;
           case "code":
             return (
               <code key={i} className="bg-deep rounded px-1 text-[0.9em]">

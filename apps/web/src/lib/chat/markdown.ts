@@ -5,6 +5,7 @@
 export type Inline =
   | { type: "text"; text: string }
   | { type: "bold"; text: string }
+  | { type: "italic"; text: string }
   | { type: "code"; text: string }
   | { type: "link"; text: string; href: string };
 
@@ -24,7 +25,8 @@ function safeHref(url: string): string | null {
 
 export function parseInline(text: string): Inline[] {
   const out: Inline[] = [];
-  const re = /\[([^\]]+)\]\(([^)\s]+)\)|\*\*([^*]+)\*\*|`([^`]+)`/g;
+  const re =
+    /\[([^\]]+)\]\(([^)\s]+)\)|\*\*([^*]+)\*\*|`([^`]+)`|(?<![\w*])[*_]([^*_\s][^*_]*?)[*_](?![\w*])/g;
   let last = 0;
   for (let m = re.exec(text); m; m = re.exec(text)) {
     if (m.index > last) out.push({ type: "text", text: text.slice(last, m.index) });
@@ -32,7 +34,8 @@ export function parseInline(text: string): Inline[] {
       const href = safeHref(m[2]!);
       out.push(href ? { type: "link", text: m[1], href } : { type: "text", text: m[1] });
     } else if (m[3] !== undefined) out.push({ type: "bold", text: m[3] });
-    else out.push({ type: "code", text: m[4]! });
+    else if (m[4] !== undefined) out.push({ type: "code", text: m[4] });
+    else out.push({ type: "italic", text: m[5]! });
     last = m.index + m[0].length;
   }
   if (last < text.length) out.push({ type: "text", text: text.slice(last) });

@@ -16,6 +16,15 @@ describe("parseInline", () => {
     );
   });
 
+  it("parses italics (species names) but not mid-word underscores", () => {
+    expect(parseInline("*Larus michahellis*: 79")).toEqual([
+      { type: "italic", text: "Larus michahellis" },
+      { type: "text", text: ": 79" },
+    ]);
+    expect(parseInline("snake_case_name")).toEqual([{ type: "text", text: "snake_case_name" }]);
+    expect(parseInline("**bold** and *it*").map((i) => i.type)).toEqual(["bold", "text", "italic"]);
+  });
+
   it("refuses non-http links (no javascript: URLs)", () => {
     expect(parseInline("[click](javascript:alert(1))")[0]).toMatchObject({ type: "text" });
   });

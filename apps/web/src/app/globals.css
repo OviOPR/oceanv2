@@ -1,0 +1,13 @@
+@import "tailwindcss";
+
+@theme {
+  --color-abyss: #05213a;
+  --color-deep: #0b3d5c;
+  --color-tide: #1f7a8c;
+  --color-foam: #e6f4f1;
+}
+
+body {
+  background-color: var(--color-abyss);
+  color: var(--color-foam);
+}

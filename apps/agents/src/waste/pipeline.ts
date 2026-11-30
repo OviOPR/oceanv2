@@ -1,10 +1,9 @@
 import type Anthropic from "@anthropic-ai/sdk";
-import { embedPassages, toPgVector } from "@ocean/embeddings";
-import { optionalEnv } from "../env";
 import { geocodeWithFallback } from "../agents/geocode";
 import { startRun } from "../agents/framework/recorder";
 import type { RunTrigger } from "../agents/framework/types";
 import type { Sql } from "../ingest/db";
+import { fetchSources, storeAndDedupe } from "../news/collect";
 import { inRegions } from "../ingest/regions";
 import { EXTRACTION_MODEL, extractBatch, type Extraction } from "./extract";
 import {
@@ -19,7 +18,7 @@ import { isOfficialPublisher } from "./score";
 import { WASTE_SOURCES } from "./sources";
 import type { RawItem } from "./types";
 
-export const NEAR_DUPLICATE_SIMILARITY = 0.92;
+export { NEAR_DUPLICATE_SIMILARITY } from "../news/collect";
 const BATCH = 10;
 
 export interface WastePipelineOptions {
@@ -64,95 +63,13 @@ export async function runWastePipeline(opts: WastePipelineOptions) {
   };
 
   try {
-    // 1. Fetch -------------------------------------------------------------
-    const raw: RawItem[] = opts.items ?? [];
-    if (!opts.items) {
-      for (const source of WASTE_SOURCES) {
-        const missing = source.requiredEnv.filter((k) => !optionalEnv(k));
-        const t0 = Date.now();
-        if (missing.length) {
-          await rec.tool(
-            `fetch:${source.key}`,
-            { days },
-            { skipped: `missing ${missing.join(", ")}` },
-            0,
-          );
-          log(`${source.key}: skipped (missing ${missing.join(", ")})`);
-          continue;
-        }
-        try {
-          const items = await source.fetch({ days, log });
-          raw.push(...items);
-          await rec.tool(`fetch:${source.key}`, { days }, { items: items.length }, Date.now() - t0);
-        } catch (err) {
-          const message = err instanceof Error ? err.message : String(err);
-          await rec.tool(
-            `fetch:${source.key}`,
-            { days },
-            { error: message },
-            Date.now() - t0,
-            true,
-          );
-          log(`${source.key}: failed (${message})`);
-        }
-      }
-    }
-    stats.fetched = raw.length;
-
-    // 2. Keyword prefilter + in-batch URL dedupe -----------------------------
-    const byUrl = new Map<string, RawItem>();
-    for (const item of raw) {
-      // First occurrence wins: a later repeat of the same URL must not replace it.
-      if (!byUrl.has(item.url) && looksRelevant(`${item.title} ${item.content}`))
-        byUrl.set(item.url, item);
-    }
-    stats.relevant = byUrl.size;
-
-    // 3. URL dedupe against everything seen before ---------------------------
-    const fresh: { id: number; item: RawItem }[] = [];
-    for (const item of byUrl.values()) {
-      const rows = await sql<{ id: number }[]>`
-        insert into public.agent_items (source_key, source_name, source_url, title, content, published_at,
-                                        publisher, language, has_media, discovered_by_run)
-        values (${`waste:${item.sourceKey}`}, ${item.sourceName}, ${item.url}, ${item.title}, ${item.content},
-                ${item.publishedAt}, ${item.publisher}, ${item.language}, ${item.hasMedia}, ${rec.runId})
-        on conflict (source_url) do nothing
-        returning id`;
-      if (rows[0]) fresh.push({ id: Number(rows[0].id), item });
-      else stats.urlDuplicates++;
-    }
-    stats.newItems = fresh.length;
-
-    // 4. Text-similarity dedupe (syndicated copies, cross-posts) -----------------
-    const t4 = Date.now();
-    const vectors = await embedPassages(
-      fresh.map((f) => `${f.item.title}\n${f.item.content}`.slice(0, 1500)),
-    );
-    for (const [i, f] of fresh.entries()) {
-      const v = toPgVector(vectors[i]!);
-      await sql`update public.agent_items set embedding = ${v}::extensions.vector where id = ${f.id}`;
-      const [dup] = await sql<{ id: number; similarity: number }[]>`
-        select id, 1 - (embedding <=> ${v}::extensions.vector) as similarity
-        from public.agent_items
-        where id < ${f.id} and embedding is not null and created_at > now() - interval '14 days'
-        order by embedding <=> ${v}::extensions.vector
-        limit 1`;
-      if (dup && dup.similarity >= NEAR_DUPLICATE_SIMILARITY) {
-        await sql`update public.agent_items set near_duplicate_of = ${dup.id} where id = ${f.id}`;
-        stats.nearDuplicates++;
-      }
-    }
-    await rec.tool(
-      "dedupe",
-      { fetched: stats.fetched },
-      {
-        relevant: stats.relevant,
-        new: stats.newItems,
-        url_duplicates: stats.urlDuplicates,
-        near_duplicates: stats.nearDuplicates,
-      },
-      Date.now() - t4,
-    );
+    // 1–4. Fetch, keyword filter, URL dedupe, near-duplicate detection ---------
+    const raw = opts.items ?? (await fetchSources(WASTE_SOURCES, { days, rec, log }));
+    const { fresh, stats: collected } = await storeAndDedupe(sql, rec, raw, {
+      sourcePrefix: "waste",
+      isRelevant: looksRelevant,
+    });
+    Object.assign(stats, collected);
 
     // 5. Extraction (batched, budget-capped) ------------------------------------
     const queue = fresh

@@ -2,13 +2,15 @@
 
 import { MAP_LAYER_IDS, type MapLayerId } from "@ocean/shared";
 import type { PickingInfo } from "@deck.gl/core";
-import { GeoJsonLayer } from "@deck.gl/layers";
+import { GeoJsonLayer, IconLayer } from "@deck.gl/layers";
 import { MapboxOverlay } from "@deck.gl/mapbox";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LAYERS, OVERLAP_LAYER, type LayerConfig } from "@/lib/map/layers";
+import { incidentIconUrl, timelineBounds, upTo } from "@/lib/map/incidents";
 import type { LayerState, MapFeature, MapFeatureCollection, Selection } from "@/lib/map/types";
+import { Timeline } from "./Timeline";
 import { FeatureDrawer } from "./FeatureDrawer";
 import { LayerPanel } from "./LayerPanel";
 
@@ -73,6 +75,27 @@ function toDeckLayer(
   });
 }
 
+function incidentLayer(
+  data: MapFeatureCollection,
+  onClick: (info: PickingInfo<MapFeature>) => void,
+) {
+  return new IconLayer<MapFeature>({
+    id: "conflict",
+    data: data.features.filter((f) => f.geometry.type === "Point"),
+    pickable: true,
+    autoHighlight: true,
+    highlightColor: [255, 255, 255, 90],
+    sizeUnits: "pixels",
+    getSize: 30,
+    getPosition: (f) => f.geometry.coordinates as [number, number],
+    getIcon: (f) => {
+      const type = String(f.properties.incident_type ?? "other");
+      return { id: type, url: incidentIconUrl(type), width: 48, height: 48, anchorY: 24 };
+    },
+    onClick: onClick as never,
+  });
+}
+
 export default function MapExplorer() {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -89,6 +112,8 @@ export default function MapExplorer() {
   const [layers, setLayers] = useState<Partial<Record<LayerKey, LayerState>>>({});
   const [bbox, setBbox] = useState<string | null>(null);
   const [selection, setSelection] = useState<Selection | null>(null);
+  // Timeline: show conflict incidents on or before this day (null = all).
+  const [timelineDay, setTimelineDay] = useState<string | null>(null);
   const [mapError, setMapError] = useState<string | null>(null);
 
   // Create the map once.
@@ -183,10 +208,17 @@ export default function MapExplorer() {
     ];
     return order
       .filter((k) => visible[k] && layers[k]?.data)
-      .map((k) =>
-        toDeckLayer(k === "overlap" ? OVERLAP_LAYER : LAYERS[k], layers[k]!.data!, onPick),
-      );
-  }, [visible, layers, onPick]);
+      .map((k) => {
+        const data = layers[k]!.data!;
+        if (k === "conflict") {
+          return incidentLayer({ ...data, features: upTo(data.features, timelineDay) }, onPick);
+        }
+        return toDeckLayer(k === "overlap" ? OVERLAP_LAYER : LAYERS[k], data, onPick);
+      });
+  }, [visible, layers, onPick, timelineDay]);
+
+  const conflictFeatures = layers.conflict?.data?.features ?? [];
+  const bounds = useMemo(() => timelineBounds(conflictFeatures), [conflictFeatures]);
 
   useEffect(() => {
     overlayRef.current?.setProps({ layers: deckLayers });
@@ -209,6 +241,16 @@ export default function MapExplorer() {
         </p>
       )}
       <LayerPanel visible={visible} layers={layers} onToggle={toggle} />
+      {visible.conflict && bounds && (
+        <Timeline
+          min={bounds.min}
+          max={bounds.max}
+          value={timelineDay ?? bounds.max}
+          shown={upTo(conflictFeatures, timelineDay ?? bounds.max).length}
+          total={conflictFeatures.length}
+          onChange={(d) => setTimelineDay(d === bounds.max ? null : d)}
+        />
+      )}
       {selection && (
         <FeatureDrawer
           selection={selection}

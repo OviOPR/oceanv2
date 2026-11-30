@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { STATUS_LABEL, type LayerConfig } from "@/lib/map/layers";
+import { ImpactEstimate } from "./ImpactEstimate";
 import type { Selection } from "@/lib/map/types";
 
 interface Props {
@@ -80,6 +81,12 @@ export function FeatureDrawer({ selection, config, onClose }: Props) {
             </div>
           ))}
         </dl>
+      )}
+
+      {typeof p.estimated_impact === "object" && p.estimated_impact !== null && (
+        <ImpactEstimate
+          impact={p.estimated_impact as Parameters<typeof ImpactEstimate>[0]["impact"]}
+        />
       )}
 
       {Array.isArray(p.sources) && p.sources.length > 1 && (

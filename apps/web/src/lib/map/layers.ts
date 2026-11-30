@@ -125,14 +125,22 @@ export const LAYERS: Record<MapLayerId, LayerConfig> = {
     kind: "point",
     defaultVisible: false,
     radius: () => 7,
-    title: (p) => label(p.incident_type),
+    title: (p) =>
+      p.vessel_name
+        ? `${label(p.incident_type)}: ${String(p.vessel_name)}`
+        : label(p.incident_type),
     fields: [
       { key: "incident_type", label: "Incident", format: label },
-      { key: "vessel_type", label: "Vessel", format: label },
+      { key: "vessel_name", label: "Vessel name" },
+      { key: "vessel_type", label: "Vessel type" },
+      { key: "flag", label: "Flag" },
       { key: "cargo", label: "Cargo", format: label },
+      { key: "cargo_amount_text", label: "Cargo amount" },
       { key: "weapon_type", label: "Weapon", format: label },
       { key: "occurred_at", label: "Date", format: date },
-      { key: "description", label: "Description" },
+      { key: "source_count", label: "Independent sources", format: num("") },
+      { key: "location_text", label: "Location" },
+      { key: "explanation", label: "Summary" },
     ],
   },
 };

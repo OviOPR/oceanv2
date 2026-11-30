@@ -47,30 +47,41 @@ export function parseGdeltResponse(body: string): RawItem[] {
   }));
 }
 
-export const gdeltSource: WasteSource = {
-  key: "gdelt",
-  name: "GDELT DOC API (news)",
-  requiredEnv: [],
-  fetch: async ({ days, log }) => {
-    const items: RawItem[] = [];
-    for (const [i, query] of GDELT_QUERIES.entries()) {
-      if (i > 0) await sleep(MIN_INTERVAL_MS);
-      const url = new URL(API);
-      url.searchParams.set("query", query);
-      url.searchParams.set("mode", "artlist");
-      url.searchParams.set("format", "json");
-      url.searchParams.set("maxrecords", "250");
-      url.searchParams.set("sort", "datedesc");
-      url.searchParams.set("timespan", `${days}d`);
-      const res = await fetchWithRetry(url, {}, { retries: 0 });
-      try {
-        const batch = parseGdeltResponse(await res.text());
-        log(`gdelt query ${i + 1}: ${batch.length} articles`);
-        items.push(...batch);
-      } catch (err) {
-        log(`gdelt query ${i + 1} skipped: ${err instanceof Error ? err.message : err}`);
+export function makeGdeltSource(
+  key: string,
+  name: string,
+  queries: readonly string[],
+): WasteSource {
+  return {
+    key,
+    name,
+    requiredEnv: [],
+    fetch: async ({ days, log }) => {
+      const items: RawItem[] = [];
+      for (const [i, query] of queries.entries()) {
+        if (i > 0) await sleep(MIN_INTERVAL_MS);
+        const url = new URL(API);
+        url.searchParams.set("query", query);
+        url.searchParams.set("mode", "artlist");
+        url.searchParams.set("format", "json");
+        url.searchParams.set("maxrecords", "250");
+        url.searchParams.set("sort", "datedesc");
+        url.searchParams.set("timespan", `${days}d`);
+        const res = await fetchWithRetry(url, {}, { retries: 0 });
+        try {
+          const batch = parseGdeltResponse(await res.text()).map((it) => ({
+            ...it,
+            sourceKey: key,
+          }));
+          log(`${key} query ${i + 1}: ${batch.length} articles`);
+          items.push(...batch);
+        } catch (err) {
+          log(`${key} query ${i + 1} skipped: ${err instanceof Error ? err.message : err}`);
+        }
       }
-    }
-    return items;
-  },
-};
+      return items;
+    },
+  };
+}
+
+export const gdeltSource = makeGdeltSource("gdelt", "GDELT DOC API (news)", GDELT_QUERIES);

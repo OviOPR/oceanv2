@@ -99,6 +99,35 @@ pnpm inngest:dev                                  # local Inngest dev server (ht
 
 Runs are logged in `/admin/agents` (budget cap $1.50 per run). `pnpm waste:replay` replays the labelled fixture in `src/waste/__fixtures__/replay-3-days.json` through the real pipeline, and `pnpm waste:replay --cleanup` removes those rows.
 
+### Maritime conflict monitor
+
+`pnpm conflict:run --days 3` runs the pipeline in `apps/agents/src/conflict`. It covers vessel incidents (missile, drone, naval drone, mine, seizure, gunfire, explosion, spill):
+
+1. **Fetch:** GDELT news (titles only). Shared with the waste agent: multilingual filter (vessel term **and** incident term), URL dedupe, and copy detection (embedding similarity confirmed by word overlap).
+2. **Extract:** Claude (structured output) extracts incident type, vessel name/type/flag, cargo class and amount, spill (only if stated), weapon, date and place.
+3. **Locate and merge:** places are geocoded with shortening-only fallbacks. Reports merge into one incident if they name the **same vessel**, or fall **within 30 km and 3 days**. A report naming a vessel without a usable place joins that vessel's incident.
+4. **Verify:** **2+ independent credible publishers** (official bodies, news agencies, maritime press) are needed for `corroborated`. Social posts and unknown sites can add sources but never corroborate.
+5. **Impact estimate (deterministic, `impact.ts`):** distance to the nearest protected area, protected areas, species and fishing effort within 25 km (PostGIS), a cargo hazard class, the spill volume **only if a source states it**, and a rule-based concern level. Current direction is reported as unavailable (no current data yet). It is always labelled **estimate**, with its method.
+6. **Explain:** Claude writes the summary from those facts only. A guard rejects any number that isn't in the facts; after a retry it falls back to a fixed template.
+
+**Map:** the conflict layer shows incident icons by type and a **timeline slider** ("up to date"). The details panel lists all sources and the impact estimate with an **Estimate** badge.
+
+**Replay of a known past incident:**
+
+```bash
+pnpm conflict:run --replay apps/agents/src/conflict/__fixtures__/replay-ali-najafov-2023.json
+pnpm conflict:run --remove-replay
+```
+
+This replays the tanker _Ali Najafov_ mine strike (Black Sea, October 2023). The real URLs come from Splash247 and Defense Express, and the text is a paraphrase of each article. Result: one corroborated incident at the Bystre mouth, with both sources, the 15 vs 16 October date discrepancy kept, and an impact estimate inside the Dunaiskyi Biosphere Reserve.
+
+**Sources not used, and why:**
+
+- **ACLED:** its licence forbids redistributing data through our own dashboard and any use in AI/LLM pipelines (including embeddings) without written consent. A commercial use needs a corporate licence.
+- **UKMTO and NAVAREA III:** automated access was refused or unavailable, so their formats could not be verified.
+
+**Scheduling:** `agents-news-pipelines` runs the waste and conflict pipelines every 6 hours when `AGENT_SCHEDULES_ENABLED=true`.
+
 ## Data ingestion
 
 Scripts live in `apps/agents/src/ingest`. Each source is idempotent (upsert on `source_name` + `external_id`) and logs its last run to `public.sources`.

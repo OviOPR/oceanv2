@@ -14,7 +14,8 @@
     "ingest:docs": "tsx src/docs/ingest-docs.ts",
     "agents:run": "tsx src/agents/cli.ts",
     "waste:run": "tsx src/waste/cli.ts",
-    "waste:replay": "tsx src/waste/replay.ts"
+    "waste:replay": "tsx src/waste/replay.ts",
+    "conflict:run": "tsx src/conflict/cli.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

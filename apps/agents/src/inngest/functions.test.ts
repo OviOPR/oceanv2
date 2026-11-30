@@ -8,6 +8,7 @@ describe("inngest functions", () => {
       "agents-hourly-discovery",
       "agents-daily-summaries",
       "agents-run-requested",
+      "agents-news-pipelines",
     ]);
   });
 

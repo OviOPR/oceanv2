@@ -1,0 +1,27 @@
+{
+  "_note": "Replay of a real past incident (tanker Ali Najafov, sea mine, Black Sea, October 2023). URLs, publishers and dates are the real articles'; the content fields are short paraphrases of what each article reports (not quotations), used as pipeline input.",
+  "items": [
+    {
+      "sourceKey": "replay",
+      "sourceName": "Splash247",
+      "url": "https://splash247.com/tanker-hits-mine-in-black-sea/",
+      "publisher": "splash247.com",
+      "language": "en",
+      "hasMedia": false,
+      "publishedAt": "2023-10-16T00:00:00Z",
+      "title": "Tanker hits mine in Black Sea",
+      "content": "Replay excerpt (paraphrased summary of the article): A Liberian-flagged products tanker, the 6,620 dwt Ali Najafov, struck a mine on Sunday near the Bystroe Canal between Romania and Ukraine, after entering Ukrainian territorial waters. The ship was damaged on its starboard side and in its ballast tanks and was adrift outside the canal. No crew were injured. Security consultants Ambrey provided the timeline."
+    },
+    {
+      "sourceKey": "replay",
+      "sourceName": "Defense Express",
+      "url": "https://en.defence-ua.com/events/another_commercial_vessel_blew_up_on_mine_in_black_sea_russia_created_a_threat_in_the_waters-8277.html",
+      "publisher": "en.defence-ua.com",
+      "language": "en",
+      "hasMedia": false,
+      "publishedAt": "2023-10-18T00:00:00Z",
+      "title": "Another Commercial Vessel Blew Up on Mine in Black Sea",
+      "content": "Replay excerpt (paraphrased summary of the article): The oil tanker Ali Najafov was hit by a sea mine on October 16, 2023 near the coast of Romania in the Black Sea. The vessel received minor damage and the crew was unharmed, according to Ukraine's Center for Strategic Communications and Information Security."
+    }
+  ]
+}

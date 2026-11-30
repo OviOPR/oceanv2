@@ -6,6 +6,8 @@ import { AGENTS, orchestratorAgent } from "../agents/definitions";
 import { runAgent } from "../agents/framework/run-agent";
 import { AGENT_SOURCES } from "../agents/sources";
 import { connect } from "../ingest/db";
+import { runConflictPipeline } from "../conflict/pipeline";
+import { runWastePipeline } from "../waste/pipeline";
 
 export const inngest = new Inngest({ id: "ocean-intelligence-agents" });
 
@@ -89,4 +91,22 @@ export const runRequested = inngest.createFunction(
   },
 );
 
-export const functions = [hourlyDiscovery, dailySummaries, runRequested];
+export const newsPipelines = inngest.createFunction(
+  { id: "agents-news-pipelines", triggers: [{ cron: "15 */6 * * *" }], concurrency: { limit: 1 } },
+  async ({ step }) => {
+    if (!schedulesEnabled()) return { skipped: "AGENT_SCHEDULES_ENABLED is not true" };
+    const waste = await step.run("waste", () =>
+      withDb((sql) =>
+        runWastePipeline({ sql, client: new Anthropic(), days: 1, trigger: "schedule" }),
+      ),
+    );
+    const conflict = await step.run("conflict", () =>
+      withDb((sql) =>
+        runConflictPipeline({ sql, client: new Anthropic(), days: 1, trigger: "schedule" }),
+      ),
+    );
+    return { waste: waste.stats, conflict: conflict.stats };
+  },
+);
+
+export const functions = [hourlyDiscovery, dailySummaries, runRequested, newsPipelines];

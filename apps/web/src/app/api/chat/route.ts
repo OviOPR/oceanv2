@@ -2,11 +2,11 @@ import Anthropic from "@anthropic-ai/sdk";
 import { embedQuery } from "@ocean/embeddings";
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import { chatPolicy, clientIp, rateLimitKey } from "@/lib/chat/rate-limit";
 import { runChat } from "@/lib/chat/run-chat";
 import type { ChatEvent } from "@/lib/chat/types";
 import { createClient } from "@/lib/supabase/server";
-import { createServiceClient } from "@/lib/supabase/service";
+import { checkRateLimit, POLICIES } from "@/lib/security/rate-limit";
+import { redact } from "@ocean/shared";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -23,7 +23,12 @@ const json = (status: number, error: string, headers?: HeadersInit) =>
   NextResponse.json({ error }, { status, headers });
 
 /** POST /api/chat → NDJSON stream of ChatEvent */
+const MAX_BODY_BYTES = 100_000;
+
 export async function POST(request: NextRequest) {
+  if (Number(request.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) {
+    return json(413, "Request too large.");
+  }
   const body = bodySchema.safeParse(await request.json().catch(() => null));
   if (!body.success) {
     const issue = body.error.issues[0];
@@ -37,34 +42,23 @@ export async function POST(request: NextRequest) {
     return json(503, "The assistant is not configured yet (missing ANTHROPIC_API_KEY).");
   }
   const supabase = await createClient();
-  const service = createServiceClient();
-  if (!supabase || !service) return json(503, "The assistant is not configured yet.");
+  if (!supabase) return json(503, "The assistant is not configured yet.");
 
-  // Rate limit before spending any tokens.
+  // Rate limit before spending any tokens (fails closed).
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  const policy = chatPolicy(Boolean(user));
-  const salt = process.env.SUPABASE_SERVICE_ROLE_KEY!.slice(-16);
-  const { data: rl, error: rlError } = await service
-    .rpc("check_rate_limit", {
-      p_key: rateLimitKey(user?.id ?? null, clientIp(request.headers), salt),
-      p_limit: policy.limit,
-      p_window_seconds: policy.windowSeconds,
-    })
-    .single<{ allowed: boolean; remaining: number; reset_at: string }>();
-  if (rlError || !rl) {
-    console.error("[chat] rate limit check failed:", rlError);
-    return json(503, "The assistant is temporarily unavailable.");
-  }
+  const rl = await checkRateLimit(user ? POLICIES.chatMember() : POLICIES.chatGuest(), {
+    userId: user?.id ?? null,
+    headers: request.headers,
+  });
   if (!rl.allowed) {
-    const retryAfter = Math.max(1, Math.ceil((Date.parse(rl.reset_at) - Date.now()) / 1000));
     return json(
       429,
       user
         ? "You have reached the hourly question limit. Please try again later."
         : "You have reached the hourly limit for guests. Log in for a higher limit, or try again later.",
-      { "retry-after": String(retryAfter) },
+      { "retry-after": String(rl.retryAfterSeconds) },
     );
   }
 
@@ -84,7 +78,7 @@ export async function POST(request: NextRequest) {
         });
       } catch (err) {
         if (!request.signal.aborted) {
-          console.error("[chat] failed:", err);
+          console.error("[chat] failed:", redact(err instanceof Error ? err.message : String(err)));
           const message =
             err instanceof Anthropic.RateLimitError
               ? "The assistant is busy right now. Please try again in a minute."

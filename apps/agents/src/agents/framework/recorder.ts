@@ -1,3 +1,4 @@
+import { redact } from "@ocean/shared";
 import type { Sql } from "../../ingest/db";
 import { forLog } from "./run-agent";
 import type { AgentRunStatus, RunTrigger } from "./types";
@@ -48,7 +49,8 @@ export async function startRun(
                 values (${runId}, ${stepIndex++}, 'model', ${sql.json(forLog(output) as never)}, ${stopReason},
                         ${usage.input_tokens}, ${usage.output_tokens}, ${stepCost}, ${durationMs})`;
     },
-    async finish(status: AgentRunStatus, output: string, error: string | null = null) {
+    async finish(status: AgentRunStatus, output: string, rawError: string | null = null) {
+      const error = rawError == null ? null : redact(rawError);
       await sql`update public.agent_runs set status = ${status}, output = ${output}, error = ${error},
                   steps = ${modelCalls}, input_tokens = ${inTokens}, output_tokens = ${outTokens},
                   cost_usd = ${Math.round(cost * 10000) / 10000}, finished_at = now()

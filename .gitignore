@@ -26,3 +26,6 @@ __pycache__/
 
 # assistant eval outputs
 apps/web/evals/results/
+
+# copied at dev/build time
+apps/web/public/maplibre/

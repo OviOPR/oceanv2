@@ -4,7 +4,7 @@ import { MAP_LAYER_IDS, type MapLayerId } from "@ocean/shared";
 import type { PickingInfo } from "@deck.gl/core";
 import { GeoJsonLayer, IconLayer } from "@deck.gl/layers";
 import { MapboxOverlay } from "@deck.gl/mapbox";
-import maplibregl from "maplibre-gl";
+import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LAYERS, OVERLAP_LAYER, type LayerConfig } from "@/lib/map/layers";
@@ -16,6 +16,8 @@ import { LayerPanel } from "./LayerPanel";
 
 // Free OpenStreetMap-based vector tiles, no API key (https://openfreemap.org).
 const BASEMAP_STYLE = "https://tiles.openfreemap.org/styles/fiord";
+// MapLibre 6 worker, served from /public (copied by scripts/copy-maplibre-worker.mjs).
+maplibregl.setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
 const INITIAL_VIEW = { center: [24, 39] as [number, number], zoom: 4 };
 const DATA_ATTRIBUTION =
   "Protected areas: UNEP-WCMC & IUCN (WDPA) · Species: OBIS · Fishing: Global Fishing Watch";

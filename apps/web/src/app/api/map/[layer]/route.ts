@@ -1,7 +1,8 @@
 import { bboxSchema, mapLayerIdSchema } from "@ocean/shared";
 import type { NextRequest } from "next/server";
 import { z } from "zod";
-import { badRequest, geoJson, notConfigured, serverError } from "@/lib/map/respond";
+import { badRequest, geoJson, notConfigured, serverError, tooMany } from "@/lib/map/respond";
+import { checkRateLimit, POLICIES } from "@/lib/security/rate-limit";
 import { createClient } from "@/lib/supabase/server";
 
 const querySchema = z.object({
@@ -23,6 +24,9 @@ export async function GET(
   // Uses the caller's session, so RLS decides which rows are visible.
   const supabase = await createClient();
   if (!supabase) return notConfigured();
+
+  const rl = await checkRateLimit(POLICIES.map(), { userId: null, headers: request.headers });
+  if (!rl.allowed) return tooMany(rl.retryAfterSeconds);
 
   const [minLon, minLat, maxLon, maxLat] = query.data.bbox;
   const { data, error } = await supabase.rpc("map_features", {

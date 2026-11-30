@@ -1,5 +1,5 @@
 import type Anthropic from "@anthropic-ai/sdk";
-import { MAP_LAYER_IDS, dataStatusSchema } from "@ocean/shared";
+import { MAP_LAYER_IDS, dataStatusSchema, redact } from "@ocean/shared";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Source } from "./types";
@@ -393,7 +393,10 @@ export async function runTool(name: string, input: unknown, ctx: ToolContext): P
   try {
     return await (run as (i: unknown, c: ToolContext) => Promise<ToolOutput>)(parsed.data, ctx);
   } catch (err) {
-    console.error(`[chat] tool ${name} failed:`, err);
+    console.error(
+      `[chat] tool ${name} failed:`,
+      redact(err instanceof Error ? err.message : String(err)),
+    );
     return {
       content: { error: "The data service failed; try again." },
       sources: [],

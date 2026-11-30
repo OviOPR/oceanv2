@@ -30,7 +30,8 @@
     "db:test-analyst": "node scripts/test-analyst.mjs",
     "waste:run": "pnpm --filter @ocean/agents waste:run",
     "waste:replay": "pnpm --filter @ocean/agents waste:replay",
-    "conflict:run": "pnpm --filter @ocean/agents conflict:run"
+    "conflict:run": "pnpm --filter @ocean/agents conflict:run",
+    "security:smoke": "node scripts/security-smoke.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",
@@ -45,5 +46,10 @@
     "typescript": "^5.9.0",
     "typescript-eslint": "^8.40.0",
     "vitest": "^3.2.0"
+  },
+  "pnpm": {
+    "overrides": {
+      "postcss": "^8.5.34"
+    }
   }
 }

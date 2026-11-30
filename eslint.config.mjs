@@ -12,6 +12,7 @@ export default tseslint.config(
       "**/dist/**",
       "**/coverage/**",
       "**/.venv/**",
+      "**/public/maplibre/**",
       "**/next-env.d.ts",
     ],
   },

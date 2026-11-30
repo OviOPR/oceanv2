@@ -1,4 +1,5 @@
 import "../env";
+import { redact } from "@ocean/shared";
 import { existsSync } from "node:fs";
 import { readdir, readFile } from "node:fs/promises";
 import { extname, resolve } from "node:path";
@@ -77,6 +78,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error(err instanceof Error ? err.message : err);
+  console.error(redact(err instanceof Error ? err.message : String(err)));
   process.exit(1);
 });

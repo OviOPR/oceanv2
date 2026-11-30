@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redact } from "@ocean/shared";
 import { z } from "zod";
 import { getSession } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
@@ -24,7 +25,7 @@ export async function reviewEvent(formData: FormData): Promise<void> {
     p_decision: input.decision,
   });
   if (error) {
-    console.error("[admin] review failed:", error);
+    console.error("[admin] review failed:", redact(JSON.stringify(error)));
     throw new Error("Review failed.");
   }
   revalidatePath("/admin/agents");

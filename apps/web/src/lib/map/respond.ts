@@ -1,3 +1,4 @@
+import { redact } from "@ocean/shared";
 import { NextResponse } from "next/server";
 
 export function badRequest(message: string) {
@@ -16,9 +17,15 @@ export function geoJson(body: unknown) {
 
 export function serverError(context: string, error: unknown) {
   // Log details server-side only; never echo database errors to clients.
-  console.error(`[api/map] ${context}:`, error);
+  console.error(`[api/map] ${context}:`, redact(JSON.stringify(error)));
   return NextResponse.json({ error: "Could not load map data." }, { status: 500 });
 }
 
 export const notConfigured = () =>
   NextResponse.json({ error: "Map data is not configured." }, { status: 503 });
+
+export const tooMany = (retryAfterSeconds: number) =>
+  NextResponse.json(
+    { error: "Too many map requests. Please slow down." },
+    { status: 429, headers: { "retry-after": String(retryAfterSeconds) } },
+  );

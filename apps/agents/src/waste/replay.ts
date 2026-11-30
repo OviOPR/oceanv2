@@ -1,4 +1,5 @@
 import "../env";
+import { redact } from "@ocean/shared";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import Anthropic from "@anthropic-ai/sdk";
@@ -65,6 +66,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error(err instanceof Error ? err.message : err);
+  console.error(redact(err instanceof Error ? err.message : String(err)));
   process.exit(1);
 });

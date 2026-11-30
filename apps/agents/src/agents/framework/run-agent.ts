@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { redact } from "@ocean/shared";
 import { zodToJsonSchema } from "zod-to-json-schema";
 import type { Sql } from "../../ingest/db";
 import { costUsd } from "./pricing";
@@ -14,7 +15,9 @@ const MAX_LOGGED_CHARS = 8000;
 
 /** Truncates large values before they go into agent_steps. */
 export function forLog(value: unknown): unknown {
-  const json = JSON.stringify(value ?? null);
+  // Secrets never reach agent_steps (visible to analysts in /admin).
+  value = redact(value ?? null);
+  const json = JSON.stringify(value);
   return json.length <= MAX_LOGGED_CHARS
     ? value
     : { truncated: true, preview: json.slice(0, MAX_LOGGED_CHARS) };
@@ -217,12 +220,13 @@ export async function runAgent(
     }
   } catch (err) {
     status = "failed";
-    error =
+    error = redact(
       err instanceof Anthropic.APIError
         ? `Anthropic API ${err.status}: ${err.message}`
         : err instanceof Error
           ? err.message
-          : String(err);
+          : String(err),
+    );
   }
 
   await sql`

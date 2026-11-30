@@ -16,6 +16,21 @@ const nextConfig: NextConfig = {
   transpilePackages: ["@ocean/shared", "@ocean/embeddings"],
   // Native/ONNX packages used by local embeddings must not be bundled.
   serverExternalPackages: ["@huggingface/transformers", "onnxruntime-node", "sharp"],
+  // On Vercel, embeddings are computed by the agents service (EMBEDDINGS_URL),
+  // so keep the ~100 MB model runtime out of the serverless bundle.
+  ...(process.env.VERCEL
+    ? {
+        outputFileTracingExcludes: {
+          "*": [
+            "**/onnxruntime-node/**",
+            "**/onnxruntime-web/**",
+            "**/@huggingface/transformers/**",
+            "**/sharp/**",
+            "**/@img/**",
+          ],
+        },
+      }
+    : {}),
 };
 
 export default nextConfig;

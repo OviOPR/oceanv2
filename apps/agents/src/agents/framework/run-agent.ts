@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { redact } from "@ocean/shared";
 import { zodToJsonSchema } from "zod-to-json-schema";
 import type { Sql } from "../../ingest/db";
+import { reportError } from "../../monitoring";
 import { costUsd } from "./pricing";
 import type {
   AgentContext,
@@ -220,6 +221,7 @@ export async function runAgent(
     }
   } catch (err) {
     status = "failed";
+    reportError(err, { agent: agent.name, runId });
     error = redact(
       err instanceof Anthropic.APIError
         ? `Anthropic API ${err.status}: ${err.message}`

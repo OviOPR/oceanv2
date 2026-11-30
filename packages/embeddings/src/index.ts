@@ -1,7 +1,10 @@
 // Local, free text embeddings (no API key): multilingual-e5-small via
 // transformers.js. 384 dimensions, cosine-normalised. E5 models expect
 // "query: " / "passage: " prefixes, which embedQuery/embedPassages add.
-import { pipeline, type FeatureExtractionPipeline } from "@huggingface/transformers";
+import { env, pipeline, type FeatureExtractionPipeline } from "@huggingface/transformers";
+
+// Where the model is cached (Docker bakes it into the image at build time).
+if (process.env.EMBEDDINGS_CACHE_DIR) env.cacheDir = process.env.EMBEDDINGS_CACHE_DIR;
 
 export const EMBEDDING_MODEL = "Xenova/multilingual-e5-small";
 export const EMBEDDING_DIMENSIONS = 384;
@@ -43,4 +46,9 @@ export async function embedPassages(texts: string[], batchSize = 16): Promise<nu
 /** pgvector literal, e.g. "[0.1,0.2]". */
 export function toPgVector(vector: number[]): string {
   return `[${vector.join(",")}]`;
+}
+
+/** Downloads and loads the model (used at Docker build time and on startup). */
+export async function warmUp(): Promise<void> {
+  await embedQuery("warm up");
 }

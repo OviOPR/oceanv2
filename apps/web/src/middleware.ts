@@ -12,7 +12,7 @@ export async function middleware(request: NextRequest) {
 
   // 2. Per-request nonce CSP (Next.js adds the nonce to its own scripts).
   const nonce = createNonce();
-  const csp = buildCsp(nonce, { dev });
+  const csp = buildCsp(nonce, { dev, sentryDsn: process.env.NEXT_PUBLIC_SENTRY_DSN });
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-nonce", nonce);
   requestHeaders.set("Content-Security-Policy", csp);

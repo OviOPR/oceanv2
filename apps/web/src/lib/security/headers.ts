@@ -3,7 +3,22 @@
 /** External origins the browser legitimately talks to (free basemap tiles, styles, fonts, sprites). */
 export const MAP_TILE_ORIGINS = ["https://tiles.openfreemap.org"];
 
-export function buildCsp(nonce: string, { dev }: { dev: boolean }): string {
+/** Sentry ingest origin from a DSN like https://key@o1.ingest.de.sentry.io/123 (null if unset/invalid). */
+export function sentryOrigin(dsn: string | undefined): string | null {
+  if (!dsn) return null;
+  try {
+    const u = new URL(dsn);
+    return u.hostname.endsWith("sentry.io") ? `${u.protocol}//${u.host}` : null;
+  } catch {
+    return null;
+  }
+}
+
+export function buildCsp(
+  nonce: string,
+  { dev, sentryDsn }: { dev: boolean; sentryDsn?: string },
+): string {
+  const sentry = sentryOrigin(sentryDsn);
   const directives: Record<string, string[]> = {
     "default-src": ["'self'"],
     // Nonce + strict-dynamic: only scripts Next.js emits with this request's nonce run.
@@ -17,7 +32,12 @@ export function buildCsp(nonce: string, { dev }: { dev: boolean }): string {
     "style-src": ["'self'", "'unsafe-inline'"],
     "img-src": ["'self'", "data:", "blob:", ...MAP_TILE_ORIGINS],
     "font-src": ["'self'"],
-    "connect-src": ["'self'", ...MAP_TILE_ORIGINS, ...(dev ? ["ws:"] : [])],
+    "connect-src": [
+      "'self'",
+      ...MAP_TILE_ORIGINS,
+      ...(sentry ? [sentry] : []),
+      ...(dev ? ["ws:"] : []),
+    ],
     // MapLibre runs its tile workers from blob: URLs.
     "worker-src": ["'self'", "blob:"],
     "child-src": ["blob:"],

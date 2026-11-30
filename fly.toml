@@ -1,0 +1,32 @@
+# Fly.io config for the agents service. Build context is the repo root.
+# Staging:    fly deploy -c fly.toml -a ocean-agents-staging
+# Production: fly deploy -c fly.toml -a ocean-agents-prod  (set APP_ENV via secrets/env per app)
+app = "ocean-agents-staging"
+primary_region = "fra"
+
+[build]
+  dockerfile = "apps/agents/Dockerfile"
+
+[env]
+  PORT = "8787"
+  NODE_ENV = "production"
+
+[http_service]
+  internal_port = 8787
+  force_https = true
+  # Stop when idle; Inngest calls and embedding requests start a machine on demand.
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    grace_period = "40s"
+    interval = "30s"
+    method = "GET"
+    path = "/health"
+    timeout = "5s"
+
+[[vm]]
+  memory = "1gb"
+  cpu_kind = "shared"
+  cpus = 1

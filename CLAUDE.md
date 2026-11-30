@@ -55,6 +55,8 @@ Every data object carries `source_url`, `source_name`, `retrieved_at`, `confiden
   - Tailwind `~4.1.18` (4.2+ needs `require(esm)`, Node ≥ 20.19)
   - `@huggingface/transformers` `~3.8.1` (4.x pulls `sharp` 0.35, which uses import attributes)
   - `pdf-parse` 1.1.1 instead of `unpdf` (current PDF.js needs the `Iterator` global, Node 22)
+  - Sentry `~10.78` (Sentry 11 needs Node ≥ 20.19)
+- Deployment: see `docs/DEPLOY.md`. Cloud runs Node 22. In production the web app gets query embeddings from the agents service (`EMBEDDINGS_URL` + `INTERNAL_API_TOKEN`); the model never ships to Vercel.
 - Assistant: model `claude-opus-5-5` in `apps/web/src/lib/chat/run-chat.ts`; tools in `lib/chat/tools.ts` run with the caller's RLS-scoped Supabase client — never the service role. Evals cost money: run `pnpm --filter @ocean/web evals` only when asked.
 
 ## Workflow

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCsp, createNonce, isCrossSiteWrite, securityHeaders } from "./headers";
+import { buildCsp, createNonce, isCrossSiteWrite, securityHeaders, sentryOrigin } from "./headers";
 
 describe("Content-Security-Policy", () => {
   const prod = buildCsp("abc123", { dev: false });
@@ -67,5 +67,19 @@ describe("cross-site write protection", () => {
       false,
     );
     expect(isCrossSiteWrite("POST", h({}), "ocean.example")).toBe(false);
+  });
+});
+
+describe("Sentry in CSP", () => {
+  it("allows only the Sentry ingest host from a valid DSN", () => {
+    expect(sentryOrigin("https://abc@o1.ingest.de.sentry.io/123")).toBe(
+      "https://o1.ingest.de.sentry.io",
+    );
+    expect(sentryOrigin("https://abc@evil.example/1")).toBeNull();
+    expect(sentryOrigin(undefined)).toBeNull();
+    const csp = buildCsp("n", { dev: false, sentryDsn: "https://abc@o1.ingest.de.sentry.io/123" });
+    expect(csp).toContain(
+      "connect-src 'self' https://tiles.openfreemap.org https://o1.ingest.de.sentry.io",
+    );
   });
 });

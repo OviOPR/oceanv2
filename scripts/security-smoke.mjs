@@ -29,6 +29,14 @@ const expect = (cond, msg) => {
   if (!cond) throw new Error(msg);
 };
 
+await check("web health endpoint", async () => {
+  const r = await fetch(`${APP}/api/health`);
+  const body = await r.json();
+  expect(r.ok && body.ok === true, `got ${r.status} ${JSON.stringify(body.checks)}`);
+  expect(!/sk-ant|eyJ|postgres:\/\//.test(JSON.stringify(body)), "health leaks secrets");
+  return `database ${body.checks.database}, embeddings ${body.checks.embeddings}`;
+});
+
 await check("security headers on pages", async () => {
   const r = await fetch(`${APP}/`);
   const h = (k) => r.headers.get(k) ?? "";

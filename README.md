@@ -161,6 +161,10 @@ Reference datasets from these publishers are stored with `status = 'confirmed'` 
 
 CI (`.github/workflows/ci.yml`) runs lint, format check, typecheck and tests on every push and PR, plus a job that starts local Supabase, applies the migrations and runs the RLS tests.
 
+## Deployment
+
+Staging and production on Vercel (web), Fly.io (agents) and Supabase cloud. See [`docs/DEPLOY.md`](docs/DEPLOY.md) for exact commands. Health checks: `/api/health` (web) and `/health` (agents).
+
 ## Security
 
 See [`docs/SECURITY.md`](docs/SECURITY.md) for the checklist and its tests. `pnpm security:smoke` checks a running instance.

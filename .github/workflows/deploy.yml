@@ -1,0 +1,69 @@
+name: Deploy
+
+# main       -> staging
+# production -> production
+# Order: database migrations -> agents (Fly.io) -> web (Vercel) -> smoke test.
+on:
+  push:
+    branches: [main, production]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ github.ref_name == 'production' && 'production' || 'staging' }}
+    env:
+      # Non-secret per-environment settings live in GitHub Environment variables.
+      FLY_APP: ${{ vars.FLY_APP }}
+      APP_URL: ${{ vars.APP_URL }}
+      SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # 1. Database migrations
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.4.0
+      - name: Apply migrations
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          supabase link --project-ref "${{ vars.SUPABASE_PROJECT_REF }}" --password "$SUPABASE_DB_PASSWORD"
+          supabase db push --password "$SUPABASE_DB_PASSWORD"
+
+      # 2. Agents service
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+      - name: Deploy agents to Fly.io
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: flyctl deploy --config fly.toml --app "$FLY_APP" --remote-only --env GIT_SHA=${{ github.sha }}
+
+      # 3. Web app (Vercel CLI, so it deploys only after migrations)
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Deploy web to Vercel
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+          VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+        run: |
+          npm i -g vercel@latest
+          vercel pull --yes --environment=production --token "$VERCEL_TOKEN"
+          vercel build --prod --token "$VERCEL_TOKEN"
+          vercel deploy --prebuilt --prod --token "$VERCEL_TOKEN"
+
+      # 4. Smoke test the deployed environment
+      - name: Health and security smoke test
+        run: |
+          curl -fsS "$APP_URL/api/health"
+          curl -fsS "https://$FLY_APP.fly.dev/health"
+          node scripts/security-smoke.mjs

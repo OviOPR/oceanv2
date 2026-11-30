@@ -1,5 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { embedQuery } from "@ocean/embeddings";
+import { embedQuery } from "@/lib/chat/embed";
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
 import { runChat } from "@/lib/chat/run-chat";

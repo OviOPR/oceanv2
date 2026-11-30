@@ -1,4 +1,5 @@
 import { redact } from "@ocean/shared";
+import { reportError } from "../../monitoring";
 import type { Sql } from "../../ingest/db";
 import { forLog } from "./run-agent";
 import type { AgentRunStatus, RunTrigger } from "./types";
@@ -51,6 +52,7 @@ export async function startRun(
     },
     async finish(status: AgentRunStatus, output: string, rawError: string | null = null) {
       const error = rawError == null ? null : redact(rawError);
+      if (error) reportError(new Error(error), { agent: opts.agent, runId });
       await sql`update public.agent_runs set status = ${status}, output = ${output}, error = ${error},
                   steps = ${modelCalls}, input_tokens = ${inTokens}, output_tokens = ${outTokens},
                   cost_usd = ${Math.round(cost * 10000) / 10000}, finished_at = now()

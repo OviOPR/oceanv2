@@ -21,15 +21,14 @@
     "@anthropic-ai/sdk": "^1.14.0",
     "@ocean/embeddings": "workspace:^",
     "@ocean/shared": "workspace:*",
+    "@sentry/node": "~10.78.0",
     "dotenv": "^16.4.0",
     "fflate": "^0.8.2",
     "inngest": "^4.27.0",
     "pdf-parse": "1.1.1",
     "postgres": "^3.4.0",
     "zod": "^3.25.0",
-    "zod-to-json-schema": "^3.25.0"
-  },
-  "devDependencies": {
+    "zod-to-json-schema": "^3.25.0",
     "tsx": "^4.20.0"
   }
 }

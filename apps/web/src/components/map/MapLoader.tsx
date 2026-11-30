@@ -6,7 +6,7 @@ import dynamic from "next/dynamic";
 const MapExplorer = dynamic(() => import("./MapExplorer"), {
   ssr: false,
   loading: () => (
-    <div className="text-foam/70 grid h-full place-items-center text-sm">Loading map…</div>
+    <div className="text-ink/70 grid h-full place-items-center text-sm">Loading map…</div>
   ),
 });
 

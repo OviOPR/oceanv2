@@ -13,7 +13,7 @@ function Inlines({ items }: { items: Inline[] }) {
                 href={it.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-tide break-words underline"
+                className="text-accent break-words underline"
               >
                 {it.text}
               </a>
@@ -24,7 +24,7 @@ function Inlines({ items }: { items: Inline[] }) {
             return <em key={i}>{it.text}</em>;
           case "code":
             return (
-              <code key={i} className="bg-deep rounded px-1 text-[0.9em]">
+              <code key={i} className="bg-surface rounded px-1 text-[0.9em]">
                 {it.text}
               </code>
             );

@@ -6,6 +6,7 @@ import { GeoJsonLayer, IconLayer } from "@deck.gl/layers";
 import { MapboxOverlay } from "@deck.gl/mapbox";
 import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
+import "./map-controls.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LAYERS, OVERLAP_LAYER, type LayerConfig } from "@/lib/map/layers";
 import { incidentIconUrl, timelineBounds, upTo } from "@/lib/map/incidents";
@@ -15,7 +16,13 @@ import { FeatureDrawer } from "./FeatureDrawer";
 import { LayerPanel } from "./LayerPanel";
 
 // Free OpenStreetMap-based vector tiles, no API key (https://openfreemap.org).
-const BASEMAP_STYLE = "https://tiles.openfreemap.org/styles/fiord";
+// Light and dark basemaps follow the visitor's system appearance.
+const BASEMAP = {
+  light: "https://tiles.openfreemap.org/styles/positron",
+  dark: "https://tiles.openfreemap.org/styles/dark",
+};
+const prefersDark = () =>
+  typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches;
 // MapLibre 6 worker, served from /public (copied by scripts/copy-maplibre-worker.mjs).
 maplibregl.setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
 const INITIAL_VIEW = { center: [24, 39] as [number, number], zoom: 4 };
@@ -46,16 +53,22 @@ function toDeckLayer(
   config: LayerConfig,
   data: MapFeatureCollection,
   onClick: (info: PickingInfo<MapFeature>) => void,
+  dark: boolean,
 ) {
   const [r, g, b] = config.color;
   const overlap = config.id === "overlap";
+  // Outlines contrast with the basemap: white rims on light, dark rims on dark.
+  const rim: [number, number, number, number] = dark ? [0, 0, 0, 200] : [255, 255, 255, 235];
+  const overlapRim: [number, number, number, number] = dark
+    ? [255, 255, 255, 255]
+    : [0, 64, 168, 255];
   return new GeoJsonLayer<MapFeature["properties"]>({
     id: config.id,
     // deck.gl accepts GeoJSON FeatureCollections directly.
     data: data as never,
     pickable: true,
     autoHighlight: true,
-    highlightColor: [255, 255, 255, 90],
+    highlightColor: dark ? [255, 255, 255, 90] : [0, 113, 227, 70],
     stroked: true,
     filled: true,
     pointType: "circle",
@@ -66,13 +79,9 @@ function toDeckLayer(
       : config.kind === "polygon"
         ? [r, g, b, 45]
         : [r, g, b, 220],
-    getLineColor: overlap
-      ? [255, 255, 255, 255]
-      : config.kind === "polygon"
-        ? [r, g, b, 200]
-        : [5, 33, 58, 220],
+    getLineColor: overlap ? overlapRim : config.kind === "polygon" ? [r, g, b, 200] : rim,
     lineWidthUnits: "pixels",
-    getLineWidth: overlap ? 2.5 : 1,
+    getLineWidth: overlap ? 2.5 : config.kind === "polygon" ? 1 : 1.5,
     onClick: onClick as never,
   });
 }
@@ -117,13 +126,14 @@ export default function MapExplorer() {
   // Timeline: show conflict incidents on or before this day (null = all).
   const [timelineDay, setTimelineDay] = useState<string | null>(null);
   const [mapError, setMapError] = useState<string | null>(null);
+  const [dark, setDark] = useState(prefersDark);
 
   // Create the map once.
   useEffect(() => {
     if (!containerRef.current) return;
     const map = new maplibregl.Map({
       container: containerRef.current,
-      style: BASEMAP_STYLE,
+      style: prefersDark() ? BASEMAP.dark : BASEMAP.light,
       center: INITIAL_VIEW.center,
       zoom: INITIAL_VIEW.zoom,
       attributionControl: { compact: true, customAttribution: DATA_ATTRIBUTION },
@@ -154,6 +164,15 @@ export default function MapExplorer() {
       update();
     });
     map.on("moveend", update);
+    // Ocean-first look: tint the basemap's water (light blue by day, navy at night).
+    map.on("style.load", () => {
+      const water = prefersDark() ? "#0b1d33" : "#cfe5f7";
+      for (const layer of map.getStyle().layers ?? []) {
+        if (layer.type === "fill" && /water|ocean|sea/i.test(layer.id)) {
+          map.setPaintProperty(layer.id, "fill-color", water);
+        }
+      }
+    });
     map.on("error", (e) => {
       if (!map.loaded()) setMapError(e.error?.message ?? "The base map failed to load.");
     });
@@ -164,6 +183,17 @@ export default function MapExplorer() {
       mapRef.current = null;
       overlayRef.current = null;
     };
+  }, []);
+
+  // Follow system light/dark changes: swap the basemap; data layers stay on top.
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const onChange = () => {
+      setDark(mq.matches);
+      mapRef.current?.setStyle(mq.matches ? BASEMAP.dark : BASEMAP.light);
+    };
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
   }, []);
 
   // Fetch every visible layer for the current view.
@@ -215,9 +245,9 @@ export default function MapExplorer() {
         if (k === "conflict") {
           return incidentLayer({ ...data, features: upTo(data.features, timelineDay) }, onPick);
         }
-        return toDeckLayer(k === "overlap" ? OVERLAP_LAYER : LAYERS[k], data, onPick);
+        return toDeckLayer(k === "overlap" ? OVERLAP_LAYER : LAYERS[k], data, onPick, dark);
       });
-  }, [visible, layers, onPick, timelineDay]);
+  }, [visible, layers, onPick, timelineDay, dark]);
 
   const conflictFeatures = layers.conflict?.data?.features ?? [];
   const bounds = useMemo(() => timelineBounds(conflictFeatures), [conflictFeatures]);
@@ -237,7 +267,7 @@ export default function MapExplorer() {
       {mapError && (
         <p
           role="alert"
-          className="absolute left-1/2 top-3 z-20 -translate-x-1/2 rounded-lg bg-red-950/90 px-3 py-2 text-sm text-red-100"
+          className="material border-line absolute left-1/2 top-3 z-20 -translate-x-1/2 rounded-full border px-4 py-2 text-sm text-red-600 dark:text-red-400"
         >
           {mapError}
         </p>

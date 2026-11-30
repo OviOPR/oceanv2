@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { Prose } from "@/components/Prose";
 
-export const metadata: Metadata = { title: "Methodology · Ocean Intelligence" };
+export const metadata: Metadata = { title: "Methodology" };
 
 export default function MethodologyPage() {
   return (

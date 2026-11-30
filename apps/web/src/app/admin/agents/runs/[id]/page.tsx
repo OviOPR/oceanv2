@@ -5,7 +5,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { STATUS_STYLE, usd, when } from "../../format";
 
-export const metadata: Metadata = { title: "Agent run · Admin · Ocean Intelligence" };
+export const metadata: Metadata = { title: "Agent run" };
 export const dynamic = "force-dynamic";
 
 interface Run {
@@ -83,13 +83,13 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
   return (
     <main className="mx-auto flex max-w-5xl flex-col gap-8 px-4 py-10 sm:px-6">
       <div>
-        <Link href="/admin/agents" className="text-tide text-sm underline">
+        <Link href="/admin/agents" className="text-accent text-sm underline">
           ← All runs
         </Link>
         <h1 className="mt-2 text-3xl font-bold">
-          {run.agent_name} run <span className="text-foam/50 text-base font-normal">{run.id}</span>
+          {run.agent_name} run <span className="text-ink/50 text-base font-normal">{run.id}</span>
         </h1>
-        <p className="text-foam/70 mt-1 text-sm">
+        <p className="text-ink/70 mt-1 text-sm">
           {when(run.started_at)} · {run.trigger} · {run.model} · {run.steps}/{run.max_steps} model
           calls · {usd(run.cost_usd)} of {usd(run.budget_usd)} budget
         </p>
@@ -98,7 +98,7 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
       {all.map((r) => (
         <section
           key={r.id}
-          className="bg-deep/40 border-tide/30 flex flex-col gap-3 rounded-xl border p-5"
+          className="bg-surface/40 border-accent/30 flex flex-col gap-3 rounded-xl border p-5"
         >
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="text-lg font-semibold">{r.agent_name}</h2>
@@ -107,30 +107,32 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
             >
               {r.status.replaceAll("_", " ")}
             </span>
-            <span className="text-foam/60 text-xs">
+            <span className="text-ink/60 text-xs">
               {r.steps} model calls · {r.input_tokens.toLocaleString("en")} in /{" "}
               {r.output_tokens.toLocaleString("en")} out tokens · {usd(r.cost_usd)}
             </span>
           </div>
           <p className="text-sm">
-            <span className="text-foam/60">Input:</span> {r.input?.text}
+            <span className="text-ink/60">Input:</span> {r.input?.text}
           </p>
           {r.error && (
-            <p className="rounded-lg bg-red-950/60 px-3 py-2 text-sm text-red-200">{r.error}</p>
+            <p className="rounded-xl bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">
+              {r.error}
+            </p>
           )}
           {r.output && <p className="whitespace-pre-wrap text-sm">{r.output}</p>}
           <details>
-            <summary className="text-foam/80 cursor-pointer text-sm">
+            <summary className="text-ink/80 cursor-pointer text-sm">
               Steps ({byRun.get(r.id)?.length ?? 0})
             </summary>
             <ol className="mt-3 flex flex-col gap-2">
               {(byRun.get(r.id) ?? []).map((s) => (
-                <li key={s.step_index} className="border-tide/20 rounded-lg border p-3 text-xs">
+                <li key={s.step_index} className="border-accent/20 rounded-lg border p-3 text-xs">
                   <p className="font-semibold">
                     #{s.step_index}{" "}
                     {s.kind === "model" ? `model call (${s.stop_reason})` : `tool: ${s.tool_name}`}
                     {s.is_error && <span className="ml-2 text-red-300">error</span>}
-                    <span className="text-foam/50 ml-2 font-normal">
+                    <span className="text-ink/50 ml-2 font-normal">
                       {s.kind === "model"
                         ? `${s.input_tokens}/${s.output_tokens} tokens · ${usd(s.cost_usd)} · `
                         : ""}
@@ -138,11 +140,11 @@ export default async function RunPage({ params }: { params: Promise<{ id: string
                     </span>
                   </p>
                   {s.input !== null && s.input !== undefined && (
-                    <pre className="bg-abyss mt-2 overflow-x-auto whitespace-pre-wrap rounded p-2">
+                    <pre className="bg-canvas mt-2 overflow-x-auto whitespace-pre-wrap rounded p-2">
                       {json(s.input)}
                     </pre>
                   )}
-                  <pre className="bg-abyss mt-2 overflow-x-auto whitespace-pre-wrap rounded p-2">
+                  <pre className="bg-canvas mt-2 overflow-x-auto whitespace-pre-wrap rounded p-2">
                     {json(s.output)}
                   </pre>
                 </li>

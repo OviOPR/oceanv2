@@ -3,9 +3,9 @@ export const when = (v: unknown) =>
   typeof v === "string" ? new Date(v).toISOString().replace("T", " ").slice(0, 16) + " UTC" : "—";
 
 export const STATUS_STYLE: Record<string, string> = {
-  succeeded: "border-emerald-500/60 text-emerald-200",
-  running: "border-sky-500/60 text-sky-200",
-  failed: "border-red-500/60 text-red-200",
-  budget_exceeded: "border-amber-500/60 text-amber-200",
-  step_limit: "border-amber-500/60 text-amber-200",
+  succeeded: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
+  running: "bg-sky-500/15 text-sky-700 dark:text-sky-300",
+  failed: "bg-red-500/15 text-red-700 dark:text-red-300",
+  budget_exceeded: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
+  step_limit: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
 };

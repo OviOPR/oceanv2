@@ -1,4 +1,6 @@
-# Ocean Intelligence Platform
+# Nereus — Ocean Intelligence Platform
+
+_Nereus, the “old man of the sea” in Greek myth, was known for always telling the truth: here, every claim carries its source._
 
 A public website combining an **Ocean Intelligence Map**, a **data-grounded assistant**, and a team of **autonomous AI agents**. Every data object carries `source_url`, `source_name`, `retrieved_at`, `confidence` and `status`; only `corroborated`/`confirmed` data is public.
 

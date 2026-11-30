@@ -80,7 +80,7 @@ export const LAYERS: Record<MapLayerId, LayerConfig> = {
   pressure: {
     id: "pressure",
     label: "Pressure events",
-    description: "Pollution, heatwaves and other pressures.",
+    description: "Pollution, heatwaves and other pressures on the sea.",
     color: [230, 159, 0],
     kind: "point",
     defaultVisible: false,
@@ -96,7 +96,7 @@ export const LAYERS: Record<MapLayerId, LayerConfig> = {
   waste: {
     id: "waste",
     label: "Waste hotspots",
-    description: "Reported plastic, fishing gear and oil (agents, Phase 6).",
+    description: "Plastic, fishing gear and oil reported in the news and on social media.",
     color: [204, 121, 167],
     kind: "point",
     defaultVisible: false,
@@ -120,7 +120,7 @@ export const LAYERS: Record<MapLayerId, LayerConfig> = {
   conflict: {
     id: "conflict",
     label: "Conflict incidents",
-    description: "Maritime incidents involving vessels (agents, Phase 7).",
+    description: "Attacks, mines and seizures involving ships, with impact estimates.",
     color: [213, 94, 0],
     kind: "point",
     defaultVisible: false,

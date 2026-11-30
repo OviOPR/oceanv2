@@ -1,13 +1,98 @@
 @import "tailwindcss";
 
+/*
+ * Nereus design system: clean, Apple-inspired (system font, translucent
+ * materials, generous spacing, rounded shapes). Light and dark follow the
+ * visitor's system setting. Semantic tokens only; components never hard-code
+ * light/dark colours.
+ */
 @theme {
-  --color-abyss: #05213a;
-  --color-deep: #0b3d5c;
-  --color-tide: #1f7a8c;
-  --color-foam: #e6f4f1;
+  --font-sans:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable", "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --font-display:
+    -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI",
+    Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  --color-canvas: var(--nereus-canvas);
+  --color-surface: var(--nereus-surface);
+  --color-fill: var(--nereus-fill);
+  --color-ink: var(--nereus-ink);
+  --color-muted: var(--nereus-muted);
+  --color-accent: var(--nereus-accent);
+  --color-accent-ink: var(--nereus-accent-ink);
+  --color-line: var(--nereus-line);
+
+  --radius-card: 1.25rem;
+  --shadow-float: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px rgb(0 0 0 / 0.08);
+}
+
+:root {
+  color-scheme: light dark;
+  --nereus-canvas: #f5f5f7;
+  --nereus-surface: #ffffff;
+  --nereus-fill: rgb(118 118 128 / 0.12);
+  --nereus-ink: #1d1d1f;
+  --nereus-muted: #6e6e73;
+  --nereus-accent: #0071e3;
+  --nereus-accent-ink: #ffffff;
+  --nereus-line: rgb(0 0 0 / 0.1);
+  --nereus-material: rgb(255 255 255 / 0.72);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --nereus-canvas: #000000;
+    --nereus-surface: #1c1c1e;
+    --nereus-fill: rgb(118 118 128 / 0.24);
+    --nereus-ink: #f5f5f7;
+    --nereus-muted: #98989d;
+    --nereus-accent: #0a84ff;
+    --nereus-accent-ink: #ffffff;
+    --nereus-line: rgb(255 255 255 / 0.12);
+    --nereus-material: rgb(30 30 32 / 0.72);
+  }
+}
+
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 
 body {
-  background-color: var(--color-abyss);
-  color: var(--color-foam);
+  background-color: var(--nereus-canvas);
+  color: var(--nereus-ink);
+  font-family: var(--font-sans);
+  letter-spacing: -0.003em;
+}
+
+/* Translucent "material" used for floating panels, the nav bar and sheets. */
+@utility material {
+  background-color: var(--nereus-material);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+}
+
+/* Large headline type, tight like a product page. */
+@utility headline {
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  line-height: 1.05;
+}
+
+:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--nereus-accent) 55%, transparent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
 }

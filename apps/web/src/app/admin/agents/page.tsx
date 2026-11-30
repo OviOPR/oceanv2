@@ -4,7 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { reviewEvent } from "./actions";
 import { STATUS_STYLE, usd, when } from "./format";
 
-export const metadata: Metadata = { title: "Agents · Admin · Ocean Intelligence" };
+export const metadata: Metadata = { title: "Agents" };
 export const dynamic = "force-dynamic";
 
 interface Run {
@@ -102,17 +102,17 @@ export default async function AgentsAdminPage() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold">Agents</h1>
-          <p className="text-foam/70 mt-1 text-sm">
+          <p className="text-ink/70 mt-1 text-sm">
             Runs, costs and the review queue. Visible to analysts only.
           </p>
         </div>
         <dl className="flex gap-6 text-sm">
           <div>
-            <dt className="text-foam/60">Pending review</dt>
+            <dt className="text-ink/60">Pending review</dt>
             <dd className="text-xl font-semibold">{pending.length}</dd>
           </div>
           <div>
-            <dt className="text-foam/60">Spend, last 7 days</dt>
+            <dt className="text-ink/60">Spend, last 7 days</dt>
             <dd className="text-xl font-semibold">{usd(weekCost)}</dd>
           </div>
         </dl>
@@ -123,34 +123,34 @@ export default async function AgentsAdminPage() {
           Review queue
         </h2>
         {pending.length === 0 ? (
-          <p className="text-foam/60 text-sm">Nothing waiting for review.</p>
+          <p className="text-ink/60 text-sm">Nothing waiting for review.</p>
         ) : (
           <ul className="grid gap-4 md:grid-cols-2">
             {pending.map((e) => (
               <li
                 key={`${e.layer}-${e.id}`}
-                className="bg-deep/60 border-tide/30 flex flex-col gap-3 rounded-xl border p-5"
+                className="bg-surface/60 border-accent/30 flex flex-col gap-3 rounded-xl border p-5"
               >
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <p className="text-tide text-xs font-semibold uppercase tracking-wider">
+                    <p className="text-accent text-xs font-semibold uppercase tracking-wider">
                       {e.label} #{e.id}
                     </p>
                     <h3 className="mt-1 font-semibold capitalize">
                       {String(e.type).replaceAll("_", " ")} · {e.severity}
                     </h3>
-                    <p className="text-foam/70 text-sm">
+                    <p className="text-ink/70 text-sm">
                       {e.location_text ?? "—"}
                       {e.occurred_at ? ` · ${String(e.occurred_at).slice(0, 10)}` : ""}
                     </p>
                   </div>
-                  <span className="rounded-full border border-amber-500/60 px-2 py-0.5 text-xs text-amber-200">
+                  <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-semibold text-amber-700 dark:text-amber-300">
                     {e.status} · {Math.round(Number(e.confidence) * 100)}%
                   </span>
                 </div>
                 {e.explanation && <p className="text-sm">{e.explanation}</p>}
                 {e.connections?.protected_areas && e.connections.protected_areas.length > 0 && (
-                  <p className="text-foam/70 text-xs">
+                  <p className="text-ink/70 text-xs">
                     Near:{" "}
                     {e.connections.protected_areas
                       .slice(0, 4)
@@ -164,7 +164,7 @@ export default async function AgentsAdminPage() {
                     href={e.source_url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-tide underline"
+                    className="text-accent underline"
                   >
                     {e.source_name}
                   </a>
@@ -175,14 +175,14 @@ export default async function AgentsAdminPage() {
                   <button
                     name="decision"
                     value="approved"
-                    className="rounded-lg bg-emerald-700 px-3 py-1.5 text-sm font-semibold text-white hover:bg-emerald-600"
+                    className="rounded-full bg-[#34c759] px-4 py-1.5 text-sm font-semibold text-white hover:opacity-90"
                   >
                     Approve (publish)
                   </button>
                   <button
                     name="decision"
                     value="rejected"
-                    className="rounded-lg border border-red-500/60 px-3 py-1.5 text-sm font-semibold text-red-200 hover:bg-red-950/60"
+                    className="rounded-full bg-red-500/10 px-4 py-1.5 text-sm font-semibold text-red-700 hover:bg-red-500/20 dark:text-red-300"
                   >
                     Reject
                   </button>
@@ -198,11 +198,11 @@ export default async function AgentsAdminPage() {
           Recent runs
         </h2>
         {runs.length === 0 ? (
-          <p className="text-foam/60 text-sm">No runs yet. Start one with pnpm agents:run.</p>
+          <p className="text-ink/60 text-sm">No runs yet. Start one with pnpm agents:run.</p>
         ) : (
-          <div className="border-tide/30 overflow-x-auto rounded-xl border">
+          <div className="border-accent/30 overflow-x-auto rounded-xl border">
             <table className="w-full text-left text-sm">
-              <thead className="bg-deep/60 text-foam/70">
+              <thead className="bg-surface/60 text-ink/70">
                 <tr>
                   <th className="px-4 py-2 font-medium">Started</th>
                   <th className="px-4 py-2 font-medium">Agent</th>
@@ -214,9 +214,9 @@ export default async function AgentsAdminPage() {
               </thead>
               <tbody>
                 {runs.map((r) => (
-                  <tr key={r.id} className="border-tide/20 border-t">
+                  <tr key={r.id} className="border-accent/20 border-t">
                     <td className="whitespace-nowrap px-4 py-2">
-                      <Link href={`/admin/agents/runs/${r.id}`} className="text-tide underline">
+                      <Link href={`/admin/agents/runs/${r.id}`} className="text-accent underline">
                         {when(r.started_at)}
                       </Link>
                     </td>

@@ -1,4 +1,4 @@
-# CLAUDE.md — Ocean Intelligence Platform
+# CLAUDE.md — Nereus (Ocean Intelligence Platform)
 
 Public website combining (1) an Ocean Intelligence Map, (2) a data-grounded conversational assistant, and (3) a team of autonomous AI agents. Some areas are login-protected. The full build plan lives in `PLAN.md`; its **Decisions** table is fixed — do not re-debate it.
 
@@ -42,6 +42,12 @@ docs/             SECURITY.md, DEPLOY.md, etc. (later phases)
 ## Core data rule (non-negotiable)
 
 Every data object carries `source_url`, `source_name`, `retrieved_at`, `confidence` (0–1) and `status` (`unverified | corroborated | confirmed`). The canonical type is `Provenance` in `packages/shared`. The assistant cites these; if data doesn't cover a question it says so. Agent output is written as `unverified` and is never shown publicly until `corroborated` or `confirmed`. Reference datasets from authoritative publishers (WDPA, OBIS, GFW, Copernicus) are ingested as `confirmed`.
+
+## Design
+
+- Product name **Nereus**; logo in `apps/web/src/components/brand/NereusMark.tsx` (favicon `app/icon.svg`).
+- Apple-inspired, light/dark via the system setting. Use the semantic Tailwind tokens from `globals.css` (`canvas`, `surface`, `fill`, `ink`, `muted`, `accent`, `line`), plus the `material` (translucent panel) and `headline` utilities. Don't hard-code light- or dark-only colours; use tinted capsules (`bg-x-500/15 text-x-700 dark:text-x-300`).
+- Data layers keep the Okabe–Ito palette (colour-blind safe).
 
 ## Conventions
 

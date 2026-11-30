@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { ChatEvent, Source } from "@/lib/chat/types";
+import { NereusMark } from "@/components/brand/NereusMark";
+import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Markdown } from "./Markdown";
 
 interface Message {
@@ -20,47 +22,62 @@ const EXAMPLES = [
   "Are there any pressure events inside protected areas in the Mediterranean?",
 ];
 
-const STATUS_STYLE: Record<string, string> = {
-  confirmed: "border-emerald-500/60 text-emerald-200",
-  corroborated: "border-sky-500/60 text-sky-200",
-  unverified: "border-amber-500/60 text-amber-200",
+const hostname = (url: string) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return url;
+  }
 };
 
 function Sources({ sources }: { sources: Source[] }) {
   return (
-    <details className="border-tide/30 mt-3 rounded-lg border px-3 py-2 text-sm">
-      <summary className="text-foam/80 cursor-pointer font-medium">
-        Sources used ({sources.length})
-      </summary>
-      <ul className="mt-2 flex flex-col gap-1.5">
-        {sources.slice(0, 30).map((s) => (
-          <li
-            key={`${s.source_name}|${s.source_url}`}
-            className="flex flex-wrap items-center gap-2"
+    <details className="group mt-3">
+      <summary className="text-accent cursor-pointer list-none text-[13px] font-medium">
+        <span className="inline-flex items-center gap-1">
+          {sources.length} source{sources.length === 1 ? "" : "s"}
+          <svg
+            viewBox="0 0 24 24"
+            className="h-3.5 w-3.5 transition-transform group-open:rotate-90"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            aria-hidden
           >
+            <path d="m9 6 6 6-6 6" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </span>
+      </summary>
+      <ul className="bg-surface divide-line mt-2 divide-y rounded-xl">
+        {sources.slice(0, 30).map((s) => (
+          <li key={`${s.source_name}|${s.source_url}`}>
             <a
               href={s.source_url}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-tide break-all underline"
+              className="flex items-center justify-between gap-3 px-4 py-2.5"
             >
-              {s.source_name}
+              <span className="min-w-0">
+                <span className="block truncate text-[14px] font-medium">{s.source_name}</span>
+                <span className="text-muted block truncate text-[12px]">
+                  {hostname(s.source_url)}
+                  {s.confidence !== undefined &&
+                    Number.isFinite(s.confidence) &&
+                    ` · ${Math.round(s.confidence * 100)}%`}
+                </span>
+              </span>
+              <span className="flex shrink-0 items-center gap-2">
+                {s.status && <StatusBadge status={s.status} />}
+                <span aria-hidden className="text-accent">
+                  ↗
+                </span>
+              </span>
             </a>
-            {s.status && (
-              <span className={`rounded-full border px-2 text-xs ${STATUS_STYLE[s.status] ?? ""}`}>
-                {s.status}
-              </span>
-            )}
-            {s.confidence !== undefined && Number.isFinite(s.confidence) && (
-              <span className="text-foam/60 text-xs">
-                {Math.round(s.confidence * 100)}% confidence
-              </span>
-            )}
           </li>
         ))}
       </ul>
       {sources.length > 30 && (
-        <p className="text-foam/60 mt-1 text-xs">…and {sources.length - 30} more</p>
+        <p className="text-muted mt-1 text-xs">…and {sources.length - 30} more</p>
       )}
     </details>
   );
@@ -148,22 +165,22 @@ export function Chat() {
     <div className="mx-auto flex h-full w-full max-w-3xl flex-col px-4 sm:px-6">
       <div className="flex-1 overflow-y-auto py-6" aria-live="polite">
         {messages.length === 0 ? (
-          <div className="flex flex-col gap-5 pt-6">
+          <div className="flex flex-col items-center gap-8 pt-10 text-center">
+            <NereusMark size={56} />
             <div>
-              <h1 className="text-3xl font-bold">Ask about the ocean</h1>
-              <p className="text-foam/70 mt-2">
-                Answers come only from our datasets — protected areas, species observations,
-                fishing, pressures and reports — with a source, status and confidence for every
-                claim. If the data doesn&apos;t cover your question, the assistant will say so.
+              <h1 className="headline text-4xl sm:text-5xl">Ask Nereus</h1>
+              <p className="text-muted mx-auto mt-3 max-w-xl text-[17px] leading-relaxed">
+                Answers come only from our data, with a source, a status and a confidence for every
+                claim. If the data doesn&apos;t cover your question, Nereus will say so.
               </p>
             </div>
-            <ul className="grid gap-2 sm:grid-cols-2">
+            <ul className="grid w-full gap-2 text-left sm:grid-cols-2">
               {EXAMPLES.map((q) => (
                 <li key={q}>
                   <button
                     type="button"
                     onClick={() => send(q)}
-                    className="border-tide/30 hover:bg-deep/70 w-full rounded-xl border px-4 py-3 text-left text-sm"
+                    className="bg-surface h-full w-full rounded-2xl px-4 py-3.5 text-left text-[14px] shadow-[var(--shadow-float)] transition-transform hover:-translate-y-0.5"
                   >
                     {q}
                   </button>
@@ -174,34 +191,49 @@ export function Chat() {
         ) : (
           <ol className="flex flex-col gap-6">
             {messages.map((m, i) => (
-              <li key={i} className={m.role === "user" ? "flex justify-end" : ""}>
+              <li key={i} className={m.role === "user" ? "flex justify-end" : "flex gap-3"}>
                 {m.role === "user" ? (
-                  <p className="bg-tide/25 max-w-[85%] whitespace-pre-wrap rounded-2xl rounded-br-sm px-4 py-2.5">
+                  <p className="bg-accent text-accent-ink max-w-[85%] whitespace-pre-wrap rounded-[1.25rem] rounded-br-md px-4 py-2.5 text-[15px]">
                     {m.content}
                   </p>
                 ) : (
-                  <div className="max-w-full">
-                    {m.tools && m.tools.length > 0 && (
-                      <p className="text-foam/50 mb-2 text-xs">
-                        {[...new Set(m.tools)].join(" · ")}
-                        {m.pending && "…"}
-                      </p>
-                    )}
-                    {m.content ? (
-                      <Markdown text={m.content} />
-                    ) : (
-                      m.pending && !m.error && <p className="text-foam/60 text-sm">Thinking…</p>
-                    )}
-                    {m.error && (
-                      <p
-                        role="alert"
-                        className="mt-2 rounded-lg bg-red-950/60 px-3 py-2 text-sm text-red-200"
-                      >
-                        {m.error}
-                      </p>
-                    )}
-                    {m.sources && m.sources.length > 0 && <Sources sources={m.sources} />}
-                  </div>
+                  <>
+                    <NereusMark size={28} className="mt-0.5 shrink-0" />
+                    <div className="min-w-0 flex-1 text-[15px]">
+                      {m.tools && m.tools.length > 0 && (
+                        <p className="text-muted mb-2 flex items-center gap-2 text-[12px]">
+                          {m.pending && (
+                            <span
+                              className="bg-accent h-1.5 w-1.5 animate-pulse rounded-full"
+                              aria-hidden
+                            />
+                          )}
+                          {[...new Set(m.tools)].join(" · ")}
+                        </p>
+                      )}
+                      {m.content ? (
+                        <Markdown text={m.content} />
+                      ) : (
+                        m.pending &&
+                        !m.error && (
+                          <p className="text-muted flex items-center gap-1" aria-label="Thinking">
+                            <span className="bg-muted h-2 w-2 animate-bounce rounded-full [animation-delay:-0.3s]" />
+                            <span className="bg-muted h-2 w-2 animate-bounce rounded-full [animation-delay:-0.15s]" />
+                            <span className="bg-muted h-2 w-2 animate-bounce rounded-full" />
+                          </p>
+                        )
+                      )}
+                      {m.error && (
+                        <p
+                          role="alert"
+                          className="mt-2 rounded-xl bg-red-500/10 px-3 py-2 text-[14px] text-red-700 dark:text-red-300"
+                        >
+                          {m.error}
+                        </p>
+                      )}
+                      {m.sources && m.sources.length > 0 && <Sources sources={m.sources} />}
+                    </div>
+                  </>
                 )}
               </li>
             ))}
@@ -215,35 +247,47 @@ export function Chat() {
           e.preventDefault();
           void send(input);
         }}
-        className="border-tide/20 flex items-end gap-2 border-t py-3"
+        className="pb-2 pt-3"
       >
-        <label htmlFor="chat-input" className="sr-only">
-          Your question
-        </label>
-        <textarea
-          id="chat-input"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
-              e.preventDefault();
-              void send(input);
-            }
-          }}
-          rows={2}
-          maxLength={4000}
-          placeholder="Ask about protected areas, species, fishing or pressures…"
-          className="bg-deep/60 border-tide/40 focus:border-tide flex-1 resize-none rounded-xl border px-3 py-2 outline-none"
-        />
-        <button
-          type="submit"
-          disabled={busy || !input.trim()}
-          className="bg-tide text-abyss rounded-xl px-4 py-2.5 font-semibold disabled:opacity-50"
-        >
-          {busy ? "…" : "Ask"}
-        </button>
+        <div className="bg-surface border-line flex items-end gap-2 rounded-[1.5rem] border py-1.5 pl-4 pr-1.5 shadow-[var(--shadow-float)]">
+          <label htmlFor="chat-input" className="sr-only">
+            Your question
+          </label>
+          <textarea
+            id="chat-input"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                void send(input);
+              }
+            }}
+            rows={1}
+            maxLength={4000}
+            placeholder="Ask about protected areas, species, fishing…"
+            className="placeholder:text-muted max-h-40 min-h-[2.25rem] flex-1 resize-none bg-transparent py-1.5 text-[15px] outline-none [field-sizing:content]"
+          />
+          <button
+            type="submit"
+            disabled={busy || !input.trim()}
+            aria-label="Send"
+            className="bg-accent text-accent-ink grid h-9 w-9 shrink-0 place-items-center rounded-full transition-opacity disabled:opacity-30"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              className="h-4 w-4"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.6"
+              aria-hidden
+            >
+              <path d="M12 19V5m-6 6 6-6 6 6" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+        </div>
       </form>
-      <p className="text-foam/40 pb-3 text-center text-xs">
+      <p className="text-muted pb-3 text-center text-[11px]">
         AI answers can be wrong. Check the linked sources before relying on them.
       </p>
     </div>

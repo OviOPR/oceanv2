@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Prose } from "@/components/Prose";
 import { createClient } from "@/lib/supabase/server";
 
-export const metadata: Metadata = { title: "Data sources & licences · Ocean Intelligence" };
+export const metadata: Metadata = { title: "Data sources & licences" };
 export const dynamic = "force-dynamic";
 
 interface SourceRow {
@@ -112,7 +112,7 @@ export default async function SourcesPage() {
                   <td>
                     {s.license ?? "—"}
                     {s.attribution && (
-                      <span className="text-foam/60 mt-1 block text-xs">{s.attribution}</span>
+                      <span className="text-ink/60 mt-1 block text-xs">{s.attribution}</span>
                     )}
                   </td>
                   <td className="whitespace-nowrap text-sm">
@@ -155,7 +155,7 @@ export default async function SourcesPage() {
                     {d.name}
                   </a>
                   {d.attribution && (
-                    <span className="text-foam/60 block text-xs">{d.attribution}</span>
+                    <span className="text-ink/60 block text-xs">{d.attribution}</span>
                   )}
                 </li>
               ))}

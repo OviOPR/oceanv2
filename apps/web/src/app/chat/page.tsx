@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import { Chat } from "@/components/chat/Chat";
 
 export const metadata: Metadata = {
-  title: "Assistant · Ocean Intelligence",
+  title: "Assistant",
   description: "Ask questions answered only from our ocean datasets, with sources.",
 };
 
 export default function ChatPage() {
   return (
-    <main className="h-[calc(100dvh-3.25rem-1px)]">
+    <main className="h-[calc(100dvh-3rem-1px)]">
       <Chat />
     </main>
   );

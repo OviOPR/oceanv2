@@ -29,3 +29,6 @@ apps/web/evals/results/
 
 # copied at dev/build time
 apps/web/public/maplibre/
+
+# Local tools downloaded by scripts (cloudflared for the demo tunnel)
+.tools/

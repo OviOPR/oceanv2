@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "dev",
+      "runtimeExecutable": "corepack",
+      "runtimeArgs": ["pnpm", "--filter", "@ocean/web", "dev"],
+      "port": 3000
+    },
+    {
+      "name": "agents",
+      "runtimeExecutable": "corepack",
+      "runtimeArgs": ["pnpm", "--filter", "@ocean/agents", "dev"],
+      "port": 8787
+    }
+  ]
+}

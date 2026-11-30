@@ -31,7 +31,8 @@
     "waste:run": "pnpm --filter @ocean/agents waste:run",
     "waste:replay": "pnpm --filter @ocean/agents waste:replay",
     "conflict:run": "pnpm --filter @ocean/agents conflict:run",
-    "security:smoke": "node scripts/security-smoke.mjs"
+    "security:smoke": "node scripts/security-smoke.mjs",
+    "demo": "node scripts/demo.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",

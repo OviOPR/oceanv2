@@ -33,6 +33,7 @@ docs/             SECURITY.md, DEPLOY.md, etc. (later phases)
 - `pnpm lint` / `pnpm typecheck` / `pnpm test` / `pnpm format`
 - Filter one package: `pnpm --filter @ocean/web <script>`
 - Local DB: `pnpm db:start` / `db:test` / `db:env` (needs Docker/OrbStack)
+- Demo: `pnpm demo` (DB + production build on :3000); `pnpm demo --share` adds a temporary public trycloudflare.com link (cloudflared in gitignored `.tools/`); `--skip-build` reuses the last build
 - Ingestion: `pnpm ingest:all` or `pnpm ingest <source>`; sources in `apps/agents/src/ingest/sources`, idempotent upserts on `(source_name, external_id)`
 
 ## Roles

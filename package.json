@@ -27,7 +27,9 @@
     "ingest:docs": "pnpm --filter @ocean/agents ingest:docs",
     "agents:run": "pnpm --filter @ocean/agents agents:run",
     "inngest:dev": "npx --yes inngest-cli@1.53.0 dev --no-discovery -u http://localhost:8787/api/inngest",
-    "db:test-analyst": "node scripts/test-analyst.mjs"
+    "db:test-analyst": "node scripts/test-analyst.mjs",
+    "waste:run": "pnpm --filter @ocean/agents waste:run",
+    "waste:replay": "pnpm --filter @ocean/agents waste:replay"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",

@@ -87,6 +87,18 @@ pnpm inngest:dev                                  # local Inngest dev server (ht
 
 **Schedules (Inngest):** hourly discovery over scheduled sources and daily summaries (06:00 UTC), plus an `agents/run.requested` event for on-demand runs. Because they spend API credit, cron runs do nothing unless `AGENT_SCHEDULES_ENABLED=true`. The fixture source is never scheduled. A full fixture run costs about $0.20 on Claude Opus 5.5.
 
+### Waste & plastic hotspot agent
+
+`pnpm waste:run --days 3` runs the pipeline in `apps/agents/src/waste`:
+
+1. **Fetch** (official APIs only, no X/Twitter): GDELT news (no key; titles only, one request per 5 s), Mastodon hashtags (no key), Reddit (`REDDIT_CLIENT_ID/SECRET`) and YouTube (`YOUTUBE_API_KEY`). Sources without keys are skipped. Bluesky search needs a logged-in account and is not included yet.
+2. **Filter and dedupe:** a multilingual keyword filter, then dedupe by URL and by text similarity (local embeddings, cosine ≥ 0.92), so syndicated copies are not counted as independent sources.
+3. **Extract:** Claude (structured output, batches of 10) extracts waste type, size, place, date and language. It works in any language and treats the text as untrusted.
+4. **Geocode:** Nominatim, at most 1 request per second, with fallbacks that only shorten the stated place. Reports outside the Black Sea and Mediterranean are dropped.
+5. **Merge and score:** reports of the same waste type within **10 km and 7 days** merge into one hotspot. Confidence is computed by a fixed formula from independent sources, photo/video evidence and official publishers; a single source is capped at 0.5. **2+ independent sources → `corroborated`** (shown publicly). Otherwise the hotspot stays `unverified` until an analyst approves it. Each hotspot links to Sentinel-2 imagery in the Copernicus Browser (not analysed).
+
+Runs are logged in `/admin/agents` (budget cap $1.50 per run). `pnpm waste:replay` replays the labelled fixture in `src/waste/__fixtures__/replay-3-days.json` through the real pipeline, and `pnpm waste:replay --cleanup` removes those rows.
+
 ## Data ingestion
 
 Scripts live in `apps/agents/src/ingest`. Each source is idempotent (upsert on `source_name` + `external_id`) and logs its last run to `public.sources`.

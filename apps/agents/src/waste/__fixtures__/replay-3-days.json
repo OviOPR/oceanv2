@@ -1,0 +1,82 @@
+{
+  "_note": "TEST FIXTURE for replaying the waste pipeline. All items are invented; every derived row is labelled 'TEST FIXTURE' and should be removed after the test (pnpm waste:replay --cleanup).",
+  "items": [
+    {
+      "sourceKey": "fixture",
+      "sourceName": "TEST FIXTURE news A",
+      "url": "https://fixture-a.example/mamaia-plastic",
+      "publisher": "fixture-a.example",
+      "language": "en",
+      "hasMedia": false,
+      "publishedAt": "2026-11-28T08:00:00Z",
+      "title": "TEST FIXTURE: Tonnes of plastic washed up on Mamaia beach",
+      "content": "TEST FIXTURE. Volunteers said about two tonnes of plastic bottles and bags washed up on Mamaia beach, Constanța, Romania, on 27 November after a storm."
+    },
+    {
+      "sourceKey": "fixture",
+      "sourceName": "TEST FIXTURE news B",
+      "url": "https://fixture-b.example/deseuri-mamaia",
+      "publisher": "fixture-b.example",
+      "language": "ro",
+      "hasMedia": true,
+      "publishedAt": "2026-11-28T12:00:00Z",
+      "title": "TEST FIXTURE: Deșeuri de plastic pe plaja Mamaia după furtună",
+      "content": "TEST FIXTURE. Fotografii arată sticle și pungi de plastic pe plaja Mamaia din Constanța, adunate de voluntari pe 28 noiembrie."
+    },
+    {
+      "sourceKey": "fixture",
+      "sourceName": "TEST FIXTURE syndicated copy of A",
+      "url": "https://fixture-copy.example/mamaia-plastic",
+      "publisher": "fixture-copy.example",
+      "language": "en",
+      "hasMedia": false,
+      "publishedAt": "2026-11-28T09:00:00Z",
+      "title": "TEST FIXTURE: Tonnes of plastic washed up on Mamaia beach",
+      "content": "TEST FIXTURE. Volunteers said about two tonnes of plastic bottles and bags washed up on Mamaia beach, Constanța, Romania, on 27 November after a storm."
+    },
+    {
+      "sourceKey": "fixture",
+      "sourceName": "TEST FIXTURE news A (same URL again)",
+      "url": "https://fixture-a.example/mamaia-plastic",
+      "publisher": "fixture-a.example",
+      "language": "en",
+      "hasMedia": false,
+      "publishedAt": "2026-11-28T08:00:00Z",
+      "title": "TEST FIXTURE: Tonnes of plastic washed up on Mamaia beach",
+      "content": "TEST FIXTURE duplicate URL."
+    },
+    {
+      "sourceKey": "fixture",
+      "sourceName": "TEST FIXTURE @cleanup (Mastodon)",
+      "url": "https://fixture-social.example/@cleanup/1",
+      "publisher": "cleanup@fixture-social.example",
+      "language": "en",
+      "hasMedia": true,
+      "publishedAt": "2026-11-29T10:00:00Z",
+      "title": "TEST FIXTURE: 40 kg of ghost nets removed at Varna",
+      "content": "TEST FIXTURE. Our dive team removed about 40 kg of abandoned fishing nets from the seabed off Varna, Bulgaria, today. Photos attached. #ghostnets"
+    },
+    {
+      "sourceKey": "fixture",
+      "sourceName": "TEST FIXTURE sports",
+      "url": "https://fixture-sport.example/derby",
+      "publisher": "fixture-sport.example",
+      "language": "en",
+      "hasMedia": false,
+      "publishedAt": "2026-11-29T18:00:00Z",
+      "title": "TEST FIXTURE: Derby ends in a draw",
+      "content": "TEST FIXTURE. The match ended 1-1; fans left plastic cups in the stands."
+    },
+    {
+      "sourceKey": "fixture",
+      "sourceName": "TEST FIXTURE UK news",
+      "url": "https://fixture-uk.example/brighton-plastic",
+      "publisher": "fixture-uk.example",
+      "language": "en",
+      "hasMedia": false,
+      "publishedAt": "2026-11-29T07:00:00Z",
+      "title": "TEST FIXTURE: Plastic pellets on Brighton beach",
+      "content": "TEST FIXTURE. Nurdles were found along Brighton beach, England, on 28 November."
+    }
+  ]
+}

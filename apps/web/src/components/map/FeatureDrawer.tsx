@@ -82,6 +82,62 @@ export function FeatureDrawer({ selection, config, onClose }: Props) {
         </dl>
       )}
 
+      {Array.isArray(p.sources) && p.sources.length > 1 && (
+        <section aria-label="All sources" className="border-tide/30 mt-5 border-t pt-4 text-sm">
+          <h3 className="text-foam/60 mb-2 text-xs font-semibold uppercase tracking-wider">
+            All reports ({p.sources.length})
+          </h3>
+          <ul className="flex flex-col gap-1.5">
+            {(
+              p.sources as {
+                source_name?: string;
+                source_url?: string;
+                observed_date?: string;
+                independent?: boolean;
+                has_photo?: boolean;
+              }[]
+            ).map((s, i) => {
+              const href = safeHttpUrl(s.source_url);
+              return (
+                <li key={i} className="flex flex-wrap items-baseline gap-x-2">
+                  {href ? (
+                    <a
+                      href={href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-tide break-all underline"
+                    >
+                      {s.source_name ?? href}
+                    </a>
+                  ) : (
+                    <span>{s.source_name}</span>
+                  )}
+                  <span className="text-foam/50 text-xs">
+                    {s.observed_date ?? ""}
+                    {s.has_photo ? " · photo/video" : ""}
+                    {s.independent === false ? " · copy of another report" : ""}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
+      {safeHttpUrl(p.satellite_link) && (
+        <p className="mt-4 text-sm">
+          <a
+            href={safeHttpUrl(p.satellite_link)!}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-tide underline"
+          >
+            Sentinel-2 imagery for this area
+          </a>{" "}
+          <span className="text-foam/50 text-xs">(not analysed)</span>
+        </p>
+      )}
+
       <section
         aria-label="Source and reliability"
         className="border-tide/30 mt-5 border-t pt-4 text-sm"

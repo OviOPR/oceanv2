@@ -1,0 +1,15 @@
+{
+  "_note": "SYNTHETIC FIXTURE (YouTube search shape).",
+  "items": [
+    {
+      "id": { "videoId": "FIXTURE01" },
+      "snippet": {
+        "publishedAt": "2026-11-27T12:00:00Z",
+        "title": "Fixture: plastic in the sea near Batumi",
+        "description": "Drone footage.",
+        "channelTitle": "Fixture Channel",
+        "channelId": "UCfixture"
+      }
+    }
+  ]
+}

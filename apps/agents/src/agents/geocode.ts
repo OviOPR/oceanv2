@@ -34,3 +34,32 @@ export async function geocode(query: string): Promise<GeocodeResult | null> {
   cache.set(key, result);
   return result;
 }
+
+/**
+ * Simpler variants of a place description, most specific first:
+ * "Seabed off Varna, Bulgaria" -> ["Seabed off Varna, Bulgaria", "Varna, Bulgaria"].
+ * Only ever shortens the text the source gave; never adds places.
+ */
+export function placeVariants(text: string): string[] {
+  const variants = [text.trim()];
+  const relative = text.replace(
+    /^.*?\b(?:off|near|outside|north of|south of|east of|west of|close to|by)\s+/i,
+    "",
+  );
+  if (relative !== text) variants.push(relative.trim());
+  const parts = text
+    .split(",")
+    .map((p) => p.trim())
+    .filter(Boolean);
+  for (let i = 1; i < parts.length - 1; i++) variants.push(parts.slice(i).join(", "));
+  return [...new Set(variants)].filter((v) => v.length >= 2);
+}
+
+/** Tries placeVariants in order; returns the first hit (still 1 request/second). */
+export async function geocodeWithFallback(text: string): Promise<GeocodeResult | null> {
+  for (const variant of placeVariants(text).slice(0, 3)) {
+    const hit = await geocode(variant);
+    if (hit) return hit;
+  }
+  return null;
+}

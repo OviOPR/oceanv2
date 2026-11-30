@@ -1,0 +1,25 @@
+{
+  "_note": "SYNTHETIC FIXTURE in the shape of a GDELT DOC 2.0 artlist response. Not real articles.",
+  "articles": [
+    {
+      "url": "https://news.example.ro/plastic-mamaia",
+      "url_mobile": "",
+      "title": "Fixture: tonnes of plastic washed up on Mamaia beach",
+      "seendate": "20261128T081500Z",
+      "socialimage": "",
+      "domain": "news.example.ro",
+      "language": "English",
+      "sourcecountry": "Romania"
+    },
+    {
+      "url": "https://ziar.example.ro/plastic-mamaia",
+      "url_mobile": "",
+      "title": "Fixture: deșeuri de plastic pe plaja Mamaia",
+      "seendate": "20261128T093000Z",
+      "socialimage": "",
+      "domain": "ziar.example.ro",
+      "language": "Romanian",
+      "sourcecountry": "Romania"
+    }
+  ]
+}

@@ -105,8 +105,16 @@ export const LAYERS: Record<MapLayerId, LayerConfig> = {
     fields: [
       { key: "waste_type", label: "Waste type", format: label },
       { key: "estimated_size", label: "Estimated size" },
-      { key: "observed_at", label: "Observed", format: date },
-      { key: "description", label: "Description" },
+      { key: "first_observed", label: "First reported", format: date },
+      { key: "last_observed", label: "Last reported", format: date },
+      { key: "source_count", label: "Independent sources", format: num("") },
+      {
+        key: "languages",
+        label: "Languages",
+        format: (v) => (Array.isArray(v) && v.length ? v.join(", ") : "—"),
+      },
+      { key: "location_text", label: "Location" },
+      { key: "description", label: "Summary" },
     ],
   },
   conflict: {

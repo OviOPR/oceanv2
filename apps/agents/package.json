@@ -12,7 +12,9 @@
     "ingest:all": "tsx src/ingest/run.ts all",
     "setup:copernicus": "python3 -m venv .venv && .venv/bin/pip install -q -r requirements.txt",
     "ingest:docs": "tsx src/docs/ingest-docs.ts",
-    "agents:run": "tsx src/agents/cli.ts"
+    "agents:run": "tsx src/agents/cli.ts",
+    "waste:run": "tsx src/waste/cli.ts",
+    "waste:replay": "tsx src/waste/replay.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",

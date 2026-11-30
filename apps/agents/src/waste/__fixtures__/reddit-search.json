@@ -1,0 +1,18 @@
+{
+  "_note": "SYNTHETIC FIXTURE (Reddit listing shape).",
+  "data": {
+    "children": [
+      {
+        "data": {
+          "permalink": "/r/Fixture/comments/abc/oil_on_beach/",
+          "title": "Fixture: oil on the beach near Sozopol",
+          "selftext": "Tar balls everywhere this morning.",
+          "created_utc": 1795900000,
+          "author": "fixture_user",
+          "subreddit": "Fixture",
+          "post_hint": "image"
+        }
+      }
+    ]
+  }
+}

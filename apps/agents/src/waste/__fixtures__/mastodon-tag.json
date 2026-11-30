@@ -1,0 +1,25 @@
+[
+  {
+    "_note": "SYNTHETIC FIXTURE in the shape of a Mastodon status. Not a real post.",
+    "id": "1001",
+    "url": "https://mastodon.example/@cleanup/1001",
+    "uri": "https://mastodon.example/users/cleanup/statuses/1001",
+    "created_at": "2026-11-28T10:00:00.000Z",
+    "language": "en",
+    "content": "<p>Fixture: our team pulled 40 kg of &quot;ghost nets&quot; off the beach at Varna today.<br/>#marinelitter</p>",
+    "account": { "acct": "cleanup@mastodon.example", "url": "https://mastodon.example/@cleanup" },
+    "media_attachments": [{ "type": "image" }],
+    "reblog": null
+  },
+  {
+    "id": "1002",
+    "url": "https://mastodon.social/@someone/1002",
+    "uri": "x",
+    "created_at": "2026-11-28T11:00:00.000Z",
+    "language": "en",
+    "content": "<p>boost</p>",
+    "account": { "acct": "someone", "url": "https://mastodon.social/@someone" },
+    "media_attachments": [],
+    "reblog": { "id": "999" }
+  }
+]

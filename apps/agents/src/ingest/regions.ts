@@ -46,3 +46,10 @@ export function bboxToGeoJsonPolygon([minLon, minLat, maxLon, maxLat]: BBox) {
     ],
   };
 }
+
+/** True when the point lies in any of the configured sample regions. */
+export function inRegions(lon: number, lat: number): boolean {
+  return Object.values(REGIONS).some(
+    ({ bbox: [a, b, c, d] }) => lon >= a && lon <= c && lat >= b && lat <= d,
+  );
+}

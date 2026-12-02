@@ -14,6 +14,9 @@ concurrency:
 
 jobs:
   deploy:
+    # Pushes deploy only once the cloud accounts exist: set the repository
+    # variable DEPLOY_ENABLED=true (docs/DEPLOY.md, step 6). Manual runs always go.
+    if: github.event_name == 'workflow_dispatch' || vars.DEPLOY_ENABLED == 'true'
     runs-on: ubuntu-latest
     environment: ${{ github.ref_name == 'production' && 'production' || 'staging' }}
     env:

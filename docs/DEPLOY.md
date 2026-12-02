@@ -147,6 +147,8 @@ Create two **Environments**, `staging` and `production` (require a reviewer for 
 | Secrets   | `SUPABASE_ACCESS_TOKEN`, `SUPABASE_DB_PASSWORD`, `FLY_API_TOKEN` (`fly tokens create deploy -a <app>`), `VERCEL_TOKEN`                                                             |
 | Variables | `SUPABASE_PROJECT_REF`, `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `FLY_APP`, `APP_URL`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID` (from `apps/web/.vercel/project.json` after `vercel link`) |
 
+Add the **repository** variable `DEPLOY_ENABLED=true` (Settings → Secrets and variables → Actions → Variables). Until it is set, pushes skip the Deploy workflow, so the repository can live on GitHub before the cloud accounts exist.
+
 Then deploy by pushing:
 
 ```bash

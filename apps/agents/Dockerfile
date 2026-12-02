@@ -1,7 +1,7 @@
 # Agents service (Inngest functions, ingestion, internal embeddings endpoint).
 # Build from the repository root:  docker build -f apps/agents/Dockerfile -t ocean-agents .
 FROM node:22-bookworm-slim AS base
-ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH CI=true
+ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH CI=true ONNXRUNTIME_NODE_INSTALL_CUDA=skip
 RUN corepack enable
 WORKDIR /app
 

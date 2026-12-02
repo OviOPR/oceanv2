@@ -1,7 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
-// The SDK output-format helper takes Zod 4 schemas (shipped in zod 3.25 as "zod/v4").
-import { z } from "zod/v4";
+import { z } from "zod";
 import { costUsd } from "../agents/framework/pricing";
 
 export const EXTRACTION_MODEL = "claude-opus-5-5";

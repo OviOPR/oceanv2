@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { redact } from "@ocean/shared";
-import { zodToJsonSchema } from "zod-to-json-schema";
+import { z } from "zod";
 import type { Sql } from "../../ingest/db";
 import { reportError } from "../../monitoring";
 import { costUsd } from "./pricing";
@@ -26,10 +26,10 @@ export function forLog(value: unknown): unknown {
 
 export function toolDefinitions(agent: AgentDefinition): Anthropic.Beta.BetaTool[] {
   return agent.tools.map((t) => {
-    const schema = zodToJsonSchema(t.input, {
-      target: "jsonSchema7",
-      $refStrategy: "none",
-    }) as Record<string, unknown>;
+    const schema = z.toJSONSchema(t.input, { target: "draft-7", io: "input" }) as Record<
+      string,
+      unknown
+    >;
     delete schema.$schema;
     return {
       name: t.name,

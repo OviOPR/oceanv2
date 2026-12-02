@@ -53,7 +53,9 @@ export function parseReportZip(zip: Uint8Array): GfwEntry[] {
 }
 
 export function parseReportJson(data: unknown): GfwEntry[] {
-  const parsed = z.object({ entries: z.array(z.record(z.array(z.unknown()))) }).parse(data);
+  const parsed = z
+    .object({ entries: z.array(z.record(z.string(), z.array(z.unknown()))) })
+    .parse(data);
   return parsed.entries.flatMap((group) =>
     Object.values(group).flatMap((rows) => rows.map((r) => entrySchema.parse(r))),
   );

@@ -80,10 +80,9 @@ pnpm security:smoke    # black-box checks against the running app (pnpm dev) and
 
 - [x] **`pnpm audit --prod` reviewed.** The critical MapLibre advisory was fixed by upgrading to v6. PostCSS was fixed with a pnpm override. The remaining advisories are accepted with these mitigations:
 
-  | Package                                             | Why it's present                        | Why it's not exploitable here                                         | Fix path                     |
-  | --------------------------------------------------- | --------------------------------------- | --------------------------------------------------------------------- | ---------------------------- |
-  | `zod` < 4.6.6 (memory use on oversized collections) | Validation everywhere                   | Request bodies are capped (≤ 100 KB, ≤ 20 messages) before validation | Migrate to Zod 4             |
-  | `glob` / `minimatch`                                | Inngest's OpenTelemetry instrumentation | Never given untrusted patterns or paths                               | Upgrade when Inngest updates |
+  | Package              | Why it's present                        | Why it's not exploitable here           | Fix path                     |
+  | -------------------- | --------------------------------------- | --------------------------------------- | ---------------------------- |
+  | `glob` / `minimatch` | Inngest's OpenTelemetry instrumentation | Never given untrusted patterns or paths | Upgrade when Inngest updates |
 
 ## Before public launch (deployment, Phase 9)
 

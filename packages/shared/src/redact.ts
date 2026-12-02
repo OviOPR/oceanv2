@@ -36,3 +36,22 @@ export function redact<T>(value: T, depth = 0): T {
   }
   return value;
 }
+
+/**
+ * Sentry `dataCollection` (SDK 11+): collect no user info, cookies, headers,
+ * bodies, query strings, GenAI prompts/outputs or local variables. Replaces
+ * the old `sendDefaultPii: false`, whose v11 defaults would collect most of these.
+ */
+export const SENTRY_DATA_COLLECTION = {
+  userInfo: false,
+  cookies: false,
+  httpHeaders: false,
+  httpBodies: [] as never[],
+  urlQueryParams: false,
+  graphQL: { document: false, variables: false },
+  genAI: { inputs: false, outputs: false },
+  mcp: { inputs: false, outputs: false },
+  databaseQueryData: false,
+  queues: false,
+  stackFrameVariables: false,
+};

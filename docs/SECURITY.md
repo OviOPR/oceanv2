@@ -80,11 +80,10 @@ pnpm security:smoke    # black-box checks against the running app (pnpm dev) and
 
 - [x] **`pnpm audit --prod` reviewed.** The critical MapLibre advisory was fixed by upgrading to v6. PostCSS was fixed with a pnpm override. The remaining advisories are accepted with these mitigations:
 
-  | Package                                             | Why it's present                           | Why it's not exploitable here                                         | Fix path                                        |
-  | --------------------------------------------------- | ------------------------------------------ | --------------------------------------------------------------------- | ----------------------------------------------- |
-  | `sharp` < 0.35 (libvips, libheif, librsvg)          | Dependency of the local embeddings library | We never decode images; only text is embedded                         | Upgrade transformers.js after moving to Node 22 |
-  | `zod` < 4.6.6 (memory use on oversized collections) | Validation everywhere                      | Request bodies are capped (≤ 100 KB, ≤ 20 messages) before validation | Migrate to Zod 4                                |
-  | `glob` / `minimatch`                                | Inngest's OpenTelemetry instrumentation    | Never given untrusted patterns or paths                               | Upgrade when Inngest updates                    |
+  | Package                                             | Why it's present                        | Why it's not exploitable here                                         | Fix path                     |
+  | --------------------------------------------------- | --------------------------------------- | --------------------------------------------------------------------- | ---------------------------- |
+  | `zod` < 4.6.6 (memory use on oversized collections) | Validation everywhere                   | Request bodies are capped (≤ 100 KB, ≤ 20 messages) before validation | Migrate to Zod 4             |
+  | `glob` / `minimatch`                                | Inngest's OpenTelemetry instrumentation | Never given untrusted patterns or paths                               | Upgrade when Inngest updates |
 
 ## Before public launch (deployment, Phase 9)
 
@@ -94,4 +93,3 @@ These depend on the hosting set-up rather than code:
 - Set `RATE_LIMIT_SALT` (a random value) in production.
 - Add the site operator's contact details to `/privacy`.
 - Serve only over HTTPS. HSTS is already sent in production; submit the domain for HSTS preload only once HTTPS is permanent.
-- Upgrade to Node 22 LTS, then lift the pins listed in `CLAUDE.md` (this also resolves the `sharp` advisory).

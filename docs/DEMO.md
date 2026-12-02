@@ -6,6 +6,9 @@
 ## Pornire
 
 1. Deschide **OrbStack** (baza de date rulează în Docker).
+
+   > Doar prima dată după instalarea Node 26: în Terminal rulează `sudo npm install -g corepack` (cere parola Mac-ului). Node 26 nu mai include `corepack`.
+
 2. Deschide **Terminal** și intră în folderul proiectului:
 
    ```bash

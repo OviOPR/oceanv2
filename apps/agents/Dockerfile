@@ -1,8 +1,9 @@
 # Agents service (Inngest functions, ingestion, internal embeddings endpoint).
 # Build from the repository root:  docker build -f apps/agents/Dockerfile -t ocean-agents .
-FROM node:22-bookworm-slim AS base
+FROM node:26-bookworm-slim AS base
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH CI=true ONNXRUNTIME_NODE_INSTALL_CUDA=skip
-RUN corepack enable
+# Node 25+ no longer bundles corepack; install it, then it provides the pinned pnpm.
+RUN npm install -g corepack@0.34.0 && corepack enable
 WORKDIR /app
 
 # ---- dependencies (cached unless manifests change) ----
@@ -15,7 +16,7 @@ RUN pnpm install --frozen-lockfile --prod --filter "@ocean/agents..." \
  # Drop what the service never loads: Next.js (an optional Inngest peer),
  # its compiler, and ONNX runtime binaries for other operating systems.
  && rm -rf node_modules/.pnpm/next@* node_modules/.pnpm/@next+swc* \
- && find node_modules/.pnpm/onnxruntime-node@*/node_modules/onnxruntime-node/bin/napi-v3 \
+ && find node_modules/.pnpm/onnxruntime-node@*/node_modules/onnxruntime-node/bin/napi-v* \
       -mindepth 1 -maxdepth 1 -type d ! -name linux -exec rm -rf {} +
 
 # ---- application + baked embedding model ----

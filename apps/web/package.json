@@ -18,11 +18,11 @@
     "@deck.gl/core": "~9.4.2",
     "@deck.gl/layers": "~9.4.2",
     "@deck.gl/mapbox": "~9.4.2",
-    "@huggingface/transformers": "~3.8.1",
+    "@huggingface/transformers": "^4.3.2",
     "@next/env": "~15.5.29",
     "@ocean/embeddings": "workspace:^",
     "@ocean/shared": "workspace:*",
-    "@sentry/nextjs": "~10.78.0",
+    "@sentry/nextjs": "^11.22.0",
     "@supabase/ssr": "^0.12.0",
     "@supabase/supabase-js": "^2.119.0",
     "maplibre-gl": "^6.20.0",
@@ -33,11 +33,11 @@
     "zod": "^3.25.0"
   },
   "devDependencies": {
-    "@tailwindcss/postcss": "~4.1.18",
+    "@tailwindcss/postcss": "^4.3.5",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "@types/ws": "^8.5.0",
-    "tailwindcss": "~4.1.18",
+    "tailwindcss": "^4.3.5",
     "tsx": "^4.20.0",
     "ws": "^8.18.0"
   }

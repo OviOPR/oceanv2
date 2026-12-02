@@ -1,5 +1,5 @@
 import * as Sentry from "@sentry/node";
-import { redact } from "@ocean/shared";
+import { redact, SENTRY_DATA_COLLECTION } from "@ocean/shared";
 import { optionalEnv } from "./env";
 
 let enabled = false;
@@ -13,7 +13,7 @@ export function initMonitoring() {
     environment: optionalEnv("APP_ENV") ?? "development",
     release: optionalEnv("FLY_IMAGE_REF") ?? optionalEnv("GIT_SHA"),
     tracesSampleRate: 0,
-    sendDefaultPii: false,
+    dataCollection: SENTRY_DATA_COLLECTION,
     beforeSend: (event) => redact(event),
   });
   enabled = true;

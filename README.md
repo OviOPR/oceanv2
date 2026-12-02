@@ -16,7 +16,7 @@ See [`PLAN.md`](PLAN.md) for the phased build plan and [`CLAUDE.md`](CLAUDE.md) 
 
 ## Getting started
 
-Requirements: Node ≥ 20.8, pnpm 9 (pinned in `package.json`; `corepack enable` installs it, or prefix commands with `corepack`), and Docker (OrbStack or Docker Desktop) for the local database.
+Requirements: Node 26 LTS, pnpm 9 (pinned in `package.json`; install corepack once with `npm install -g corepack`, then `corepack enable`, or prefix commands with `corepack`), and Docker (OrbStack or Docker Desktop) for the local database.
 
 ```bash
 pnpm install

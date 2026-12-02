@@ -10,7 +10,7 @@
 
 Git flow: pushing to **`main`** deploys **staging**; pushing to **`production`** deploys **production** (`.github/workflows/deploy.yml`). Each deploy runs migrations → agents → web → smoke test.
 
-Use Node 22 everywhere in the cloud (Vercel project setting, Docker image). Node 20 is end-of-life.
+Use Node 26 LTS everywhere (Vercel project setting, Docker image, CI). It is Vercel's default.
 
 ## Costs (approximate; check current pricing before signing up)
 
@@ -107,7 +107,7 @@ vercel link            # create project "ocean-web-staging"; root directory: app
 
 In the Vercel project settings:
 
-- **General → Node.js Version:** set to **22.x**.
+- **General → Node.js Version:** set to **26.x**.
 - **Git:** automatic deployments are off (`vercel.json`), because the GitHub workflow deploys in order.
 
 Add the environment variables. `vercel env add` prompts for each value without echoing it:

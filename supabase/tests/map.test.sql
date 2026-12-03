@@ -3,7 +3,7 @@
 -- 20°W 40°S) so real ingested data never interferes. Everything rolls back.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(12);
+select plan(14);
 
 insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000c1', 'map-analyst@test.local');
 update public.profiles set role = 'analyst' where id = '00000000-0000-0000-0000-0000000000c1';
@@ -23,6 +23,15 @@ values
    'https://example.org/map-test/2', 'Map test fixture', now(), 0.3, 'unverified'),
   ('map-test-outside', 'test', 'low', extensions.st_setsrid(extensions.st_makepoint(-25, -40), 4326),
    'https://example.org/map-test/3', 'Map test fixture', now(), 0.8, 'confirmed');
+
+insert into public.fishing_activity
+  (external_id, intensity, geom, source_url, source_name, retrieved_at, confidence, status)
+values
+  ('map-test-fish-in', 12.5, extensions.st_setsrid(extensions.st_makepoint(-20.2, -40.2), 4326),
+   'https://example.org/map-test/4', 'Map test fixture', now(), 0.8, 'confirmed'),
+  ('map-test-fish-out', 99, extensions.st_setsrid(extensions.st_makepoint(-25, -40), 4326),
+   'https://example.org/map-test/5', 'Map test fixture', now(), 0.8, 'confirmed');
+select public.refresh_mpa_fishing();
 
 -- ---------------------------------------------------------------- anon
 set local role anon;
@@ -62,6 +71,11 @@ select is(
 select is(
   (public.overlap_pressure_protection(-30, -45, -10, -35)->'features'->0->'properties'->>'pressure_events')::int,
   1, 'anon overlap counts only verified pressure inside the polygon');
+select is(
+  (public.overlap_pressure_protection(-30, -45, -10, -35)->'features'->0->'properties'->>'fishing_hours')::numeric,
+  12.5, 'overlap fishing hours come from the ingest-time totals, inside the polygon only');
+select throws_ok($$select public.refresh_mpa_fishing()$$, '42501', null,
+  'anon cannot rebuild the fishing totals');
 
 -- ---------------------------------------------------------------- analyst
 set local role authenticated;

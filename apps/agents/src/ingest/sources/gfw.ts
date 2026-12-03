@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireEnv } from "../../env";
 import { fetchWithRetry } from "../http";
 import { bboxToGeoJsonPolygon, type BBox } from "../regions";
-import { upsertDataset, upsertGeoRows } from "../store";
+import { refreshMpaFishing, upsertDataset, upsertGeoRows } from "../store";
 import type { IngestSource } from "../types";
 
 // Global Fishing Watch 4Wings report API (v3). Needs a free API token.
@@ -162,6 +162,7 @@ export const gfw: IngestSource = {
       log(`${region.name}: ${written} cells (${year})`);
       total += written;
     }
+    log(`fishing totals refreshed for ${await refreshMpaFishing(sql)} protected areas`);
     return { rows: total, message: `year ${year}` };
   },
 };

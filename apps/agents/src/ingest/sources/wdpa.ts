@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { fetchJson, sleep } from "../http";
 import type { BBox } from "../regions";
-import { upsertDataset, upsertGeoRows } from "../store";
+import { refreshMpaFishing, upsertDataset, upsertGeoRows } from "../store";
 import type { IngestSource } from "../types";
 
 // UNEP-WCMC's public ArcGIS service for the WDPA (polygon layer). No key needed.
@@ -128,6 +128,7 @@ export const wdpa: IngestSource = {
       log(`${region.name}: ${regionRows} protected areas`);
       total += regionRows;
     }
+    log(`fishing totals refreshed for ${await refreshMpaFishing(sql)} protected areas`);
     return { rows: total };
   },
 };

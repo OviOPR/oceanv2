@@ -115,3 +115,12 @@ export async function upsertGeoRows<Row extends { geom: unknown }>(
   }
   return written;
 }
+
+/**
+ * Rebuild the per-protected-area fishing totals the overlap layer reads
+ * (mpa_fishing). Call after fishing or protected-area rows change.
+ */
+export async function refreshMpaFishing(sql: Sql): Promise<number> {
+  const [row] = await sql<{ n: number }[]>`select public.refresh_mpa_fishing() as n`;
+  return Number(row?.n ?? 0);
+}

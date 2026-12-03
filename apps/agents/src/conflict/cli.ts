@@ -9,7 +9,7 @@ import { connect } from "../ingest/db";
 import { runConflictPipeline } from "./pipeline";
 
 /**
- * pnpm conflict:run [--days 3]                live sources
+ * pnpm conflict:run [--days 3] [--max 60]  live sources
  * pnpm conflict:run --replay <file.json>      replay saved items (e.g. a known past incident)
  * pnpm conflict:run --remove-replay           delete incidents/items created from replay files
  */
@@ -60,6 +60,7 @@ async function main() {
       days: Number(flag("days") ?? 3),
       items,
       trigger: replay ? "test" : "manual",
+      ...(flag("max") ? { maxItems: Number(flag("max")) } : {}),
       budgetUsd: Number(flag("budget") ?? 1.5),
     });
     console.log(`Run ${r.runId} · $${r.costUsd.toFixed(4)}`);

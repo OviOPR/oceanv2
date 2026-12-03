@@ -71,7 +71,8 @@ def emit(spec, bbox, month, cell):
         da = da.isel(depth=0)
     da = da.mean("time", skipna=True)
     factor = max(1, round(cell / spec["native_deg"]))
-    da = da.coarsen(latitude=factor, longitude=factor, boundary="trim").mean(skipna=True)
+    # Float data: the mean skips NaN by default (xarray 2026.9 dropped skipna here).
+    da = da.coarsen(latitude=factor, longitude=factor, boundary="trim").mean()
     if spec is SST:
         da = da - 273.15  # kelvin -> Celsius
     da = da.load()

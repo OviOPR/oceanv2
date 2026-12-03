@@ -19,5 +19,6 @@ Fiecare cheie se pune **doar** în `.env.local` (niciodată în chat, email sau 
 ## De știut
 
 - **Global Fishing Watch** e licențiat **CC BY-NC 4.0** (doar necomercial) — la fel ca WDPA. Site-ul trebuie să rămână necomercial dacă le folosești.
-- **Copernicus:** alege o parolă nouă, folosită doar aici. Importul cere și Python ≥ 3.10 (Claude îl configurează: `pnpm --filter @ocean/agents setup:copernicus`).
+- **Valori cu `#`:** pune-le între apostrofuri, de exemplu `COPERNICUS_PASSWORD='abc#123'`. Fără ele, tot ce e după `#` e citit ca un comentariu și ignorat.
+- **Copernicus:** la `COPERNICUS_USER` pune username-ul contului, nu emailul. Alege o parolă nouă, folosită doar aici. Importul cere și Python ≥ 3.10 (Claude îl configurează: `pnpm --filter @ocean/agents setup:copernicus`).
 - **ACLED** nu e folosit intenționat: licența interzice afișarea pe dashboard-ul nostru și folosirea în AI fără acord scris.

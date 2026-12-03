@@ -4,8 +4,18 @@ import { fetchJson } from "../../ingest/http";
 import type { RawItem, WasteSource } from "../types";
 
 // YouTube Data API v3 search (needs YOUTUBE_API_KEY). Titles and descriptions
-// only; videos count as visual evidence.
-const QUERY = "marine litter|beach plastic|oil spill|ghost nets|plastic pollution sea";
+// only; videos count as visual evidence. Terms are joined with OR (the API
+// returns nothing for a pipe-separated query, checked 2026-12-04) and the
+// search must also name one of our seas, so we don't pay to analyse videos
+// from elsewhere.
+const anyOf = (terms: string[]) => `(${terms.map((t) => `"${t}"`).join(" OR ")})`;
+export const YOUTUBE_QUERY = `${anyOf([
+  "marine litter",
+  "beach plastic",
+  "oil spill",
+  "ghost nets",
+  "plastic pollution",
+])} ${anyOf(["Black Sea", "Mediterranean", "Bosphorus", "Aegean", "Adriatic"])}`;
 
 const searchSchema = z.object({
   items: z.array(
@@ -47,7 +57,7 @@ export const youtubeSource: WasteSource = {
     url.searchParams.set("type", "video");
     url.searchParams.set("order", "date");
     url.searchParams.set("maxResults", "50");
-    url.searchParams.set("q", QUERY);
+    url.searchParams.set("q", YOUTUBE_QUERY);
     url.searchParams.set("publishedAfter", new Date(Date.now() - days * 864e5).toISOString());
     url.searchParams.set("key", requireEnv("YOUTUBE_API_KEY"));
     const items = parseYouTubeSearch(await fetchJson(url));

@@ -8,7 +8,7 @@ import { hotspotConfidence, isOfficialPublisher } from "./score";
 import { parseGdeltDate, parseGdeltResponse } from "./sources/gdelt";
 import { parseMastodonStatuses, stripHtml } from "./sources/mastodon";
 import { parseRedditListing } from "./sources/reddit";
-import { parseYouTubeSearch } from "./sources/youtube";
+import { parseYouTubeSearch, YOUTUBE_QUERY } from "./sources/youtube";
 
 const fixture = (name: string) =>
   readFileSync(new URL(`./__fixtures__/${name}`, import.meta.url), "utf8");
@@ -211,5 +211,14 @@ describe("geocoding fallbacks", () => {
       "Constanța, Romania",
     ]);
     expect(placeVariants("Varna")).toEqual(["Varna"]);
+  });
+});
+
+describe("YouTube query", () => {
+  it("uses OR (not pipes) and names our seas", () => {
+    expect(YOUTUBE_QUERY).not.toContain("|");
+    expect(YOUTUBE_QUERY).toContain('"oil spill" OR');
+    expect(YOUTUBE_QUERY).toContain('"Black Sea"');
+    expect(YOUTUBE_QUERY).toContain('"Mediterranean"');
   });
 });

@@ -66,7 +66,8 @@ function runHelper(bbox: readonly number[], log: (m: string) => void): Promise<s
     );
   }
   return new Promise((resolvePromise, reject) => {
-    const child = spawn(PYTHON, [HELPER, "--bbox", bbox.join(",")], {
+    // "--bbox=" form: a value starting with "-" (west of Greenwich) would otherwise read as a flag.
+    const child = spawn(PYTHON, [HELPER, `--bbox=${bbox.join(",")}`], {
       env: {
         ...process.env,
         COPERNICUSMARINE_SERVICE_USERNAME: requireEnv("COPERNICUS_USER"),

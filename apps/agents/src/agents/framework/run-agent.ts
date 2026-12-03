@@ -75,6 +75,8 @@ export async function runAgent(
   let modelCalls = 0;
   let inputTokens = 0;
   let outputTokens = 0;
+  let cacheReadTokens = 0;
+  let cacheWriteTokens = 0;
 
   const ctx: AgentContext = {
     sql,
@@ -132,6 +134,8 @@ export async function runAgent(
       spent += stepCost;
       inputTokens += message.usage.input_tokens;
       outputTokens += message.usage.output_tokens;
+      cacheReadTokens += message.usage.cache_read_input_tokens ?? 0;
+      cacheWriteTokens += message.usage.cache_creation_input_tokens ?? 0;
       const text = message.content
         .filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === "text")
         .map((b) => b.text)
@@ -147,6 +151,8 @@ export async function runAgent(
         stop_reason: message.stop_reason,
         input_tokens: message.usage.input_tokens,
         output_tokens: message.usage.output_tokens,
+        cache_read_input_tokens: message.usage.cache_read_input_tokens ?? 0,
+        cache_creation_input_tokens: message.usage.cache_creation_input_tokens ?? 0,
         cost_usd: stepCost,
         duration_ms: Date.now() - started,
       });
@@ -235,6 +241,7 @@ export async function runAgent(
     update public.agent_runs set
       status = ${status}, output = ${output || null}, error = ${error},
       steps = ${modelCalls}, input_tokens = ${inputTokens}, output_tokens = ${outputTokens},
+      cache_read_input_tokens = ${cacheReadTokens}, cache_creation_input_tokens = ${cacheWriteTokens},
       cost_usd = ${Math.round(spent * 10000) / 10000}, finished_at = now()
     where id = ${runId}`;
   log(

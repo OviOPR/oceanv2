@@ -26,6 +26,8 @@ export async function startRun(
   let modelCalls = 0;
   let inTokens = 0;
   let outTokens = 0;
+  let cacheRead = 0;
+  let cacheWrite = 0;
 
   return {
     runId,
@@ -36,7 +38,12 @@ export async function startRun(
                         ${sql.json(forLog(output) as never)}, ${isError}, ${durationMs})`;
     },
     async model(
-      usage: { input_tokens: number; output_tokens: number },
+      usage: {
+        input_tokens: number;
+        output_tokens: number;
+        cache_read_input_tokens?: number | null;
+        cache_creation_input_tokens?: number | null;
+      },
       stepCost: number,
       output: unknown,
       stopReason: string | null,
@@ -46,15 +53,21 @@ export async function startRun(
       modelCalls++;
       inTokens += usage.input_tokens;
       outTokens += usage.output_tokens;
-      await sql`insert into public.agent_steps (run_id, step_index, kind, output, stop_reason, input_tokens, output_tokens, cost_usd, duration_ms)
+      const read = usage.cache_read_input_tokens ?? 0;
+      const write = usage.cache_creation_input_tokens ?? 0;
+      cacheRead += read;
+      cacheWrite += write;
+      await sql`insert into public.agent_steps (run_id, step_index, kind, output, stop_reason, input_tokens, output_tokens,
+                                                cache_read_input_tokens, cache_creation_input_tokens, cost_usd, duration_ms)
                 values (${runId}, ${stepIndex++}, 'model', ${sql.json(forLog(output) as never)}, ${stopReason},
-                        ${usage.input_tokens}, ${usage.output_tokens}, ${stepCost}, ${durationMs})`;
+                        ${usage.input_tokens}, ${usage.output_tokens}, ${read}, ${write}, ${stepCost}, ${durationMs})`;
     },
     async finish(status: AgentRunStatus, output: string, rawError: string | null = null) {
       const error = rawError == null ? null : redact(rawError);
       if (error) reportError(new Error(error), { agent: opts.agent, runId });
       await sql`update public.agent_runs set status = ${status}, output = ${output}, error = ${error},
                   steps = ${modelCalls}, input_tokens = ${inTokens}, output_tokens = ${outTokens},
+                  cache_read_input_tokens = ${cacheRead}, cache_creation_input_tokens = ${cacheWrite},
                   cost_usd = ${Math.round(cost * 10000) / 10000}, finished_at = now()
                 where id = ${runId}`;
     },

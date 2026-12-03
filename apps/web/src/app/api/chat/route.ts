@@ -2,7 +2,8 @@ import Anthropic from "@anthropic-ai/sdk";
 import { embedQuery } from "@/lib/chat/embed";
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import { runChat } from "@/lib/chat/run-chat";
+import { logChatUsage, type ChatOutcome } from "@/lib/chat/log-usage";
+import { newChatMeter, runChat } from "@/lib/chat/run-chat";
 import type { ChatEvent } from "@/lib/chat/types";
 import { createClient } from "@/lib/supabase/server";
 import { checkRateLimit, POLICIES } from "@/lib/security/rate-limit";
@@ -67,6 +68,9 @@ export async function POST(request: NextRequest) {
     async start(controller) {
       const emit = (event: ChatEvent) =>
         controller.enqueue(encoder.encode(`${JSON.stringify(event)}\n`));
+      const meter = newChatMeter();
+      const started = Date.now();
+      let outcome: ChatOutcome = "ok";
       try {
         await runChat({
           client: new Anthropic(),
@@ -75,8 +79,10 @@ export async function POST(request: NextRequest) {
           supabase,
           embedQuery,
           signal: request.signal,
+          meter,
         });
       } catch (err) {
+        outcome = request.signal.aborted ? "aborted" : "error";
         if (!request.signal.aborted) {
           console.error("[chat] failed:", redact(err instanceof Error ? err.message : String(err)));
           const message =
@@ -88,6 +94,7 @@ export async function POST(request: NextRequest) {
         }
       } finally {
         controller.close();
+        await logChatUsage(meter, outcome, user ? "member" : "guest", Date.now() - started);
       }
     },
   });

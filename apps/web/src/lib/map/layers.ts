@@ -96,7 +96,8 @@ export const LAYERS: Record<MapLayerId, LayerConfig> = {
   waste: {
     id: "waste",
     label: "Waste hotspots",
-    description: "Plastic, fishing gear and oil reported in the news and on social media.",
+    description:
+      "Official beach-litter surveys (EMODnet), plus plastic, fishing gear and oil reported in the news and on social media.",
     color: [204, 121, 167],
     kind: "point",
     defaultVisible: false,

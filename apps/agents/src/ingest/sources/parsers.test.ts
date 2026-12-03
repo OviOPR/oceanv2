@@ -3,6 +3,7 @@
 import { strToU8, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { parseHelperOutput, toConditionRow } from "./copernicus";
+import { litterPageUrl, toBeachRows, type LitterFeature } from "./emodnet-litter";
 import { parseReportJson, parseReportZip, reportUrl, reportYear, toFishingRow } from "./gfw";
 import { parseCount, parseEventDate, toObservationRow } from "./obis";
 import { toMpaRow, wdpaPageUrl } from "./wdpa";
@@ -138,5 +139,43 @@ describe("copernicus", () => {
     const row = toConditionRow(parseHelperOutput(line)[0]!, 2, T);
     expect(row.source_url).toBe("https://doi.org/10.48670/moi-00168");
     expect(row.external_id).toBe("sst:2026-06-01:44.125:30.125");
+  });
+});
+
+describe("emodnet beach litter", () => {
+  const beach = (year: number, abundance: number | null, code = "XX0001"): LitterFeature => ({
+    properties: {
+      beachcode: code,
+      beachname: "Test Beach",
+      country_name: "Testland",
+      year,
+      nbsurvey: 2,
+      litterabundance: abundance,
+    },
+    geometry: { type: "Point", coordinates: [28.5, 43.7] },
+  });
+
+  it("asks the WFS for the bbox in latitude, longitude order", () => {
+    const url = litterPageUrl([-6, 30, 36.5, 46], 1000);
+    expect(url.searchParams.get("bbox")).toBe("30,-6,46,36.5,urn:ogc:def:crs:EPSG::4326");
+    expect(url.searchParams.get("startIndex")).toBe("1000");
+  });
+
+  it("keeps one confirmed row per beach, from its latest year", () => {
+    const rows = toBeachRows(
+      [beach(2016, 85.7), beach(2015, 169), beach(2017, null), beach(2015, 12, "XX0002")],
+      T,
+    );
+    expect(rows).toHaveLength(2);
+    const [first] = rows;
+    expect(first).toMatchObject({
+      external_id: "XX0001",
+      waste_type: "beach_litter",
+      estimated_size: "86 items per 100 m (median, 2016, 2 surveys)",
+      first_observed: "2015-01-01",
+      last_observed: "2016-12-31",
+      status: "confirmed",
+    });
+    for (const k of PROVENANCE_KEYS) expect(first).toHaveProperty(k);
   });
 });

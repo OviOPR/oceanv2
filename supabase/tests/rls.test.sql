@@ -2,7 +2,7 @@
 -- All rows below are labeled test fixtures and are rolled back at the end.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(29);
+select plan(31);
 
 -- ---------------------------------------------------------------------------
 -- Structure: every data table has RLS on and exactly the expected policies.
@@ -12,9 +12,15 @@ select policies_are('public', t,
   t || ' has the standard data policies')
 from unnest(array[
   'datasets', 'marine_protected_areas', 'species_observations', 'fishing_activity',
-  'pressure_events', 'waste_hotspots', 'conflict_incidents', 'document_chunks',
-  'ocean_conditions'
+  'document_chunks', 'ocean_conditions'
 ]) as t;
+
+-- Agent-written tables also show labelled unverified agent rows to everyone.
+select policies_are('public', t,
+  array['public reads verified rows', 'analysts read all rows', 'analysts update rows',
+        'public reads labelled unverified agent rows'],
+  t || ' has the standard data policies plus labelled unverified agent rows')
+from unnest(array['pressure_events', 'waste_hotspots', 'conflict_incidents']) as t;
 
 select is(
   (select count(*)::int from pg_tables where schemaname = 'public' and not rowsecurity),
@@ -44,6 +50,19 @@ values
   ('t-confirmed', 'fishing_gear', extensions.st_setsrid(extensions.st_makepoint(30.2, 44.2), 4326),
    'https://example.org/fixture/3', 'RLS test fixture', now(), 0.9, 'confirmed');
 
+insert into public.agent_runs (id, agent_name, trigger, model, max_steps, budget_usd)
+values ('00000000-0000-0000-0000-00000000cccc', 'waste-hotspots', 'test', 'claude-opus-5-5', 3, 0.1);
+insert into public.waste_hotspots
+  (external_id, waste_type, geom, source_url, source_name, retrieved_at, confidence, status,
+   agent_run_id, review_status)
+values
+  ('t-agent-pending', 'plastic', extensions.st_setsrid(extensions.st_makepoint(30.3, 44.3), 4326),
+   'https://example.org/fixture/4', 'RLS agent fixture', now(), 0.3, 'unverified',
+   '00000000-0000-0000-0000-00000000cccc', 'pending'),
+  ('t-agent-rejected', 'plastic', extensions.st_setsrid(extensions.st_makepoint(30.4, 44.4), 4326),
+   'https://example.org/fixture/5', 'RLS agent fixture', now(), 0.3, 'unverified',
+   '00000000-0000-0000-0000-00000000cccc', 'rejected');
+
 -- ---------------------------------------------------------------------------
 -- Anonymous (public)
 -- ---------------------------------------------------------------------------
@@ -51,8 +70,13 @@ set local role anon;
 
 select is((select count(*)::int from public.waste_hotspots where source_name = 'RLS test fixture'),
   2, 'anon sees only corroborated/confirmed rows');
-select is_empty($$select 1 from public.waste_hotspots where status = 'unverified'$$,
-  'anon sees no unverified rows');
+select is_empty($$select 1 from public.waste_hotspots where status = 'unverified' and agent_run_id is null$$,
+  'anon sees no unverified rows that an agent did not write');
+select is((select array_agg(external_id)::text from public.waste_hotspots where source_name = 'RLS agent fixture'),
+  '{t-agent-pending}', 'anon sees unverified agent rows (labelled on the map) but never rejected ones');
+select is((public.home_stats() ->> 'waste_hotspots')::int,
+  (select count(*)::int from public.waste_hotspots where status <> 'unverified'),
+  'home page counts verified rows only');
 select throws_ok($$insert into public.waste_hotspots
     (waste_type, geom, source_url, source_name, retrieved_at, confidence)
   values ('other', extensions.st_setsrid(extensions.st_makepoint(0, 0), 4326),

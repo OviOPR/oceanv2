@@ -119,6 +119,17 @@ export function FeatureDrawer({ selection, config, onClose }: Props) {
         </button>
       </div>
 
+      {status === "unverified" && (
+        <p
+          role="note"
+          className="mt-4 rounded-2xl bg-amber-500/15 px-4 py-3 text-[13px] leading-snug text-amber-800 dark:text-amber-200"
+        >
+          <strong className="font-semibold">Unverified — may be noise.</strong> An automated agent
+          found this in news or social media. No independent source has confirmed it and no analyst
+          has reviewed it yet. It is not counted in our numbers.
+        </p>
+      )}
+
       {summary && <p className="mt-4 px-1 text-[15px] leading-relaxed">{summary}</p>}
 
       {facts.length > 0 && (

@@ -164,6 +164,11 @@ export const OVERLAP_LAYER: LayerConfig = {
   ],
 };
 
+/** Unverified agent reports are public but drawn faded and labelled as possible noise. */
+export const UNVERIFIED_ALPHA = 95;
+export const isUnverified = (f: { properties?: Record<string, unknown> | null }) =>
+  f.properties?.status === "unverified";
+
 export const STATUS_LABEL: Record<string, string> = {
   unverified: "Unverified",
   corroborated: "Corroborated",

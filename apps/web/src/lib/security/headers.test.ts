@@ -79,7 +79,7 @@ describe("Sentry in CSP", () => {
     expect(sentryOrigin(undefined)).toBeNull();
     const csp = buildCsp("n", { dev: false, sentryDsn: "https://abc@o1.ingest.de.sentry.io/123" });
     expect(csp).toContain(
-      "connect-src 'self' https://tiles.openfreemap.org https://o1.ingest.de.sentry.io",
+      "connect-src 'self' data: https://tiles.openfreemap.org https://o1.ingest.de.sentry.io",
     );
   });
 });

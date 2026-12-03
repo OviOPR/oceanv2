@@ -48,7 +48,7 @@ const STATUSES = [
   {
     label: "Unverified",
     tone: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
-    text: "Waiting for review. Never shown publicly.",
+    text: "Shown faded and labelled as possible noise. Not counted.",
   },
 ];
 

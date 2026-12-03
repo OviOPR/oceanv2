@@ -26,7 +26,10 @@ export default function MethodologyPage() {
                 Found by an automated agent from a single source, or not yet corroborated. Waiting
                 for review.
               </td>
-              <td>No. Analysts only.</td>
+              <td>
+                Yes, faded on the map and labelled &ldquo;may be noise&rdquo;. Not counted in
+                totals.
+              </td>
             </tr>
             <tr>
               <td>Corroborated</td>
@@ -43,7 +46,7 @@ export default function MethodologyPage() {
             </tr>
           </tbody>
         </table>
-        <p>Rejected items stay unverified and are never shown publicly.</p>
+        <p>Rejected items are hidden from everyone except analysts.</p>
       </section>
 
       <section>

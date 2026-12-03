@@ -34,6 +34,9 @@ export function buildCsp(
     "font-src": ["'self'"],
     "connect-src": [
       "'self'",
+      // deck.gl's IconLayer fetch()es the incident icons, which are inline SVG
+      // data: URLs (no network involved). Without this they never render.
+      "data:",
       ...MAP_TILE_ORIGINS,
       ...(sentry ? [sentry] : []),
       ...(dev ? ["ws:"] : []),

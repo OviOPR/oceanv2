@@ -90,4 +90,4 @@ Core rule for every data object: **it must carry `source_url`, `source_name`, `r
 - Never commit secrets.
 - Ask before adding paid services.
 - Respect each source's terms of service and rate limits.
-- Agent output is never shown to the public until it is `corroborated` or `confirmed`.
+- Agent output is never presented as fact until it is `corroborated` or `confirmed`. (Changed 2026-12-04 by the owner: unverified agent output is public but faded, labelled "may be noise" and excluded from counts; rejected output stays hidden.)

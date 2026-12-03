@@ -2,7 +2,7 @@
 
 import { MAP_LAYER_IDS, type MapLayerId } from "@ocean/shared";
 import { useEffect, useState } from "react";
-import { LAYERS, OVERLAP_LAYER, type LayerConfig } from "@/lib/map/layers";
+import { isUnverified, LAYERS, OVERLAP_LAYER, type LayerConfig } from "@/lib/map/layers";
 import type { LayerState } from "@/lib/map/types";
 
 type LayerKey = MapLayerId | "overlap";
@@ -39,9 +39,17 @@ function Status({ state, on }: { state?: LayerState; on: boolean }) {
   if (state.error) return <span className="text-red-600 dark:text-red-400">{state.error}</span>;
   const n = state.data?.features.length ?? 0;
   if (n === 0) return <span className="text-muted">Nothing in this view yet</span>;
+  const unverified = state.data?.features.filter(isUnverified).length ?? 0;
   return (
     <span className="text-muted">
-      {n.toLocaleString("en")} in view{state.data?.truncated && " · zoom in for all"}
+      {n.toLocaleString("en")} in view
+      {unverified > 0 && (
+        <span className="text-amber-700 dark:text-amber-300">
+          {" "}
+          · {unverified.toLocaleString("en")} unverified (faded)
+        </span>
+      )}
+      {state.data?.truncated && " · zoom in for all"}
     </span>
   );
 }
@@ -177,7 +185,10 @@ export function LayerPanel({ visible, layers, onToggle }: Props) {
               onToggle={() => onToggle("overlap")}
             />
           </ul>
-          <p className="text-muted px-2 text-[12px]">Tap any feature for details and sources.</p>
+          <p className="text-muted px-2 text-[12px]">
+            Tap any feature for details and sources. Faded points are unverified agent reports and
+            may be noise.
+          </p>
         </div>
       )}
     </aside>

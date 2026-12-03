@@ -78,7 +78,7 @@ The system prompt requires a citation (source name + link), status and confidenc
 - **Framework** (`framework/run-agent.ts`): each agent has a name, system prompt, tools (zod-validated), model, effort, **max steps** and **budget (USD)**. Every model call and tool call is logged to `agent_runs` / `agent_steps` with tokens and cost. A run stops at its step or budget cap. Sub-agents run as child runs, and their cost counts against the parent's budget.
 - **Orchestrator** delegates to **Discovery** (finds relevant items in a source), **Analysis** (classifies and extracts an event; coordinates come from Nominatim geocoding, never from the model), **Connection** (nearby protected areas via PostGIS) and **Explainer** (short summary with sources).
 - **Safety:** all agent output is stored as `unverified` / `review_status = pending`. Single-source confidence is capped at 0.5. Agents can only write through their own narrow tools, and text from sources is treated as untrusted.
-- **Review:** analysts see runs, steps, costs and the review queue at `/admin/agents`. Approve publishes an event (`confirmed`); reject keeps it unverified (never public).
+- **Review:** analysts see runs, steps, costs and the review queue at `/admin/agents`. Approve publishes an event (`confirmed`); reject hides it. Until then, unverified agent output is shown faded and labelled as possible noise, and is not counted in totals.
 
 ```bash
 pnpm agents:run orchestrator "discover fixture"   # manual run on the test fixture feed

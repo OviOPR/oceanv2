@@ -63,8 +63,8 @@ pnpm security:smoke    # black-box checks against the running app (pnpm dev) and
       _Tests:_ `apps/agents/src/agents/security.test.ts`. The Phase 5 end-to-end run included an injected instruction, and it was ignored.
 - [x] **Agents have no write tools beyond their own table inserts.** The LLM-callable tools are a fixed, reviewed list (no SQL, shell or HTTP tool). Agent and pipeline code writes only to agent-owned tables, and SQL is never built from strings.
       _Tests:_ `security.test.ts` ("only writes to agent-owned tables", "fixed, reviewed list", "never builds SQL from strings").
-- [x] **Agent output is never public until corroborated or confirmed.** Agents insert `unverified` / `pending`. Corroboration is a fixed rule (2+ independent, and for incidents credible, sources). Only analysts can confirm.
-      _Tests:_ `security.test.ts`, `agents.test.sql`, `conflict.test.sql`, `apps/agents/src/waste/waste.test.ts`, `apps/agents/src/conflict/conflict.test.ts`.
+- [x] **Agent output is never presented as fact until corroborated or confirmed.** Agents insert `unverified` / `pending`. Since 2026-12-04 (owner's decision) unverified agent rows are publicly readable but drawn faded on the map, labelled "Unverified — may be noise", and excluded from all counts; rejected rows stay hidden (`20261204000014_public_unverified.sql`). Corroboration is a fixed rule (2+ independent, and for incidents credible, sources). Only analysts can confirm.
+      _Tests:_ `security.test.ts`, `agents.test.sql`, `conflict.test.sql`, `rls.test.sql`, `apps/agents/src/waste/waste.test.ts`, `apps/agents/src/conflict/conflict.test.ts`.
 - [x] **No AI-invented numbers in impact estimates:** the numbers come from a deterministic function, and the explanation text is checked so that any number not in the facts is rejected (with a template fallback).
       _Tests:_ `apps/agents/src/conflict/impact.test.ts`.
 - [x] **The assistant only sees what the visitor may see:** its tools use the caller's RLS-scoped session, never the service role.

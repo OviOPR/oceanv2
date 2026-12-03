@@ -8,7 +8,13 @@ import * as maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "./map-controls.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { LAYERS, OVERLAP_LAYER, type LayerConfig } from "@/lib/map/layers";
+import {
+  isUnverified,
+  LAYERS,
+  OVERLAP_LAYER,
+  UNVERIFIED_ALPHA,
+  type LayerConfig,
+} from "@/lib/map/layers";
 import { incidentIconUrl, timelineBounds, upTo } from "@/lib/map/incidents";
 import type { LayerState, MapFeature, MapFeatureCollection, Selection } from "@/lib/map/types";
 import { Timeline } from "./Timeline";
@@ -81,11 +87,13 @@ function toDeckLayer(
     pointType: "circle",
     pointRadiusUnits: "pixels",
     getPointRadius: (f) => config.radius?.(f.properties ?? {}) ?? 4,
-    getFillColor: overlap
-      ? [213, 94, 0, 90]
-      : config.kind === "polygon"
-        ? [r, g, b, 45]
-        : [r, g, b, 220],
+    // Unverified agent reports are drawn faded: visible, but clearly weaker.
+    getFillColor: (f) =>
+      overlap
+        ? [213, 94, 0, 90]
+        : config.kind === "polygon"
+          ? [r, g, b, 45]
+          : [r, g, b, isUnverified(f) ? UNVERIFIED_ALPHA : 220],
     getLineColor: overlap ? overlapRim : config.kind === "polygon" ? [r, g, b, 200] : rim,
     lineWidthUnits: "pixels",
     getLineWidth: overlap ? 2.5 : config.kind === "polygon" ? 1 : 1.5,
@@ -104,7 +112,9 @@ function incidentLayer(
     autoHighlight: true,
     highlightColor: [255, 255, 255, 90],
     sizeUnits: "pixels",
-    getSize: 30,
+    getSize: (f) => (isUnverified(f) ? 24 : 30),
+    // Non-mask icons use only the alpha channel: unverified incidents are faded.
+    getColor: (f) => [255, 255, 255, isUnverified(f) ? UNVERIFIED_ALPHA : 255],
     getPosition: (f) => f.geometry.coordinates as [number, number],
     getIcon: (f) => {
       const type = String(f.properties.incident_type ?? "other");

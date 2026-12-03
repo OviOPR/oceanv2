@@ -27,8 +27,8 @@ select ok(public.incident_impact_inputs(-20, -40, 25) ?& array[
 
 set local role anon;
 select throws_ok($$select * from public.incident_reports$$, '42501', null, 'anon cannot read raw incident reports');
-select is((select count(*)::int from public.conflict_incidents where external_id = 'conflict-test-1'), 0,
-  'anon does not see unverified incidents');
+select is((select count(*)::int from public.conflict_incidents where external_id = 'conflict-test-1'), 1,
+  'anon sees unverified agent incidents (labelled on the map)');
 
 select * from finish();
 rollback;

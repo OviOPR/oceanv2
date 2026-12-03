@@ -88,6 +88,46 @@ body {
   border-radius: 6px;
 }
 
+/* Home page motion: content rises in, the hero sea drifts and its markers pulse. */
+@keyframes nereus-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@utility animate-rise {
+  animation: nereus-rise 0.8s cubic-bezier(0.28, 0.11, 0.32, 1) both;
+}
+@keyframes nereus-drift {
+  from {
+    transform: translateX(-30px);
+  }
+  to {
+    transform: translateX(30px);
+  }
+}
+@utility animate-drift {
+  animation: nereus-drift 14s ease-in-out infinite alternate;
+}
+@keyframes nereus-pulse {
+  0% {
+    transform: scale(0.3);
+    opacity: 0.55;
+  }
+  100% {
+    transform: scale(1.4);
+    opacity: 0;
+  }
+}
+@utility animate-marker-pulse {
+  opacity: 0;
+  animation: nereus-pulse 3.2s cubic-bezier(0.28, 0.11, 0.32, 1) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

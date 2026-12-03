@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { EXAMPLE_QUESTIONS as EXAMPLES } from "@/lib/chat/examples";
 import type { ChatEvent, Source } from "@/lib/chat/types";
 import { NereusMark } from "@/components/brand/NereusMark";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -14,13 +15,6 @@ interface Message {
   error?: string;
   pending?: boolean;
 }
-
-const EXAMPLES = [
-  "Which marine protected areas are in the Black Sea?",
-  "Summarise the Danube Delta protected area.",
-  "Which species have been observed most often in the Black Sea since 2015?",
-  "Are there any pressure events inside protected areas in the Mediterranean?",
-];
 
 const hostname = (url: string) => {
   try {
@@ -95,6 +89,12 @@ export function Chat() {
   }, [messages]);
 
   useEffect(() => () => abortRef.current?.abort(), []);
+
+  // /chat?q=… (links from the home page) types the question in; the visitor sends it.
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("q");
+    if (q) setInput(q.slice(0, 500));
+  }, []);
 
   const updateLast = (fn: (m: Message) => Message) =>
     setMessages((all) => [...all.slice(0, -1), fn(all.at(-1)!)]);

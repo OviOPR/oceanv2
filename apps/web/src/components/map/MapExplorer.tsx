@@ -14,6 +14,7 @@ import type { LayerState, MapFeature, MapFeatureCollection, Selection } from "@/
 import { Timeline } from "./Timeline";
 import { FeatureDrawer } from "./FeatureDrawer";
 import { LayerPanel } from "./LayerPanel";
+import { isRegionId, REGIONS } from "@/lib/map/regions";
 
 // Free OpenStreetMap-based vector tiles, no API key (https://openfreemap.org).
 // Light and dark basemaps follow the visitor's system appearance.
@@ -26,6 +27,12 @@ const prefersDark = () =>
 // MapLibre 6 worker, served from /public (copied by scripts/copy-maplibre-worker.mjs).
 maplibregl.setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
 const INITIAL_VIEW = { center: [24, 39] as [number, number], zoom: 4 };
+/** /map?view=black_sea|mediterranean opens on one sea; anything else shows both. */
+const initialView = () => {
+  const v =
+    typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("view");
+  return isRegionId(v) ? REGIONS[v].view : INITIAL_VIEW;
+};
 const DATA_ATTRIBUTION =
   "Protected areas: UNEP-WCMC & IUCN (WDPA) · Species: OBIS · Fishing: Global Fishing Watch";
 
@@ -134,8 +141,7 @@ export default function MapExplorer() {
     const map = new maplibregl.Map({
       container: containerRef.current,
       style: prefersDark() ? BASEMAP.dark : BASEMAP.light,
-      center: INITIAL_VIEW.center,
-      zoom: INITIAL_VIEW.zoom,
+      ...initialView(),
       attributionControl: { compact: true, customAttribution: DATA_ATTRIBUTION },
     });
     map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "bottom-right");

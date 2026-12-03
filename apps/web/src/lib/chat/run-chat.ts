@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { costUsd } from "@ocean/shared";
 import { SYSTEM_PROMPT } from "./system-prompt";
 import { runTool, TOOL_LABELS, TOOLS, type ToolContext } from "./tools";
 import type { ChatEvent, ChatTurn, Source } from "./types";
@@ -6,11 +7,36 @@ import type { ChatEvent, ChatTurn, Source } from "./types";
 export const CHAT_MODEL = "claude-opus-5-5";
 const MAX_TOOL_ROUNDS = 6;
 
+/** Running totals for one question; filled in as the turn progresses, so they survive an error. */
+export interface ChatMeter {
+  modelCalls: number;
+  toolCalls: number;
+  input_tokens: number;
+  output_tokens: number;
+  cache_read_input_tokens: number;
+  cache_creation_input_tokens: number;
+  costUsd: number;
+  stopReason: string | null;
+}
+
+export const newChatMeter = (): ChatMeter => ({
+  modelCalls: 0,
+  toolCalls: 0,
+  input_tokens: 0,
+  output_tokens: 0,
+  cache_read_input_tokens: 0,
+  cache_creation_input_tokens: 0,
+  costUsd: 0,
+  stopReason: null,
+});
+
 export interface RunChatOptions extends ToolContext {
   client: Anthropic;
   history: ChatTurn[];
   emit: (event: ChatEvent) => void;
   signal?: AbortSignal;
+  /** Optional usage meter; the caller logs it after the turn. */
+  meter?: ChatMeter;
 }
 
 export interface RunChatResult {
@@ -18,7 +44,12 @@ export interface RunChatResult {
   toolCalls: { name: string; input: unknown }[];
   sources: Source[];
   stopReason: string | null;
-  usage: { input_tokens: number; output_tokens: number; cache_read_input_tokens: number };
+  usage: {
+    input_tokens: number;
+    output_tokens: number;
+    cache_read_input_tokens: number;
+    cache_creation_input_tokens: number;
+  };
 }
 
 /**
@@ -38,7 +69,7 @@ export async function runChat(opts: RunChatOptions): Promise<RunChatResult> {
   let text = "";
   let stopReason: string | null = null;
   let retries = 0;
-  const usage = { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0 };
+  const meter = opts.meter ?? newChatMeter();
 
   for (let round = 0; round <= MAX_TOOL_ROUNDS; round++) {
     const stream = client.beta.messages.stream(
@@ -72,9 +103,13 @@ export async function runChat(opts: RunChatOptions): Promise<RunChatResult> {
       continue;
     }
     stopReason = message.stop_reason;
-    usage.input_tokens += message.usage.input_tokens;
-    usage.output_tokens += message.usage.output_tokens;
-    usage.cache_read_input_tokens += message.usage.cache_read_input_tokens ?? 0;
+    meter.stopReason = stopReason;
+    meter.modelCalls++;
+    meter.input_tokens += message.usage.input_tokens;
+    meter.output_tokens += message.usage.output_tokens;
+    meter.cache_read_input_tokens += message.usage.cache_read_input_tokens ?? 0;
+    meter.cache_creation_input_tokens += message.usage.cache_creation_input_tokens ?? 0;
+    meter.costUsd += costUsd(CHAT_MODEL, message.usage);
 
     if (message.stop_reason === "refusal") {
       const note = "\n\nI can't help with that request.";
@@ -105,6 +140,7 @@ export async function runChat(opts: RunChatOptions): Promise<RunChatResult> {
       toolUses.map(async (block) => {
         emit({ type: "tool", name: block.name, label: TOOL_LABELS[block.name] ?? block.name });
         toolCalls.push({ name: block.name, input: block.input });
+        meter.toolCalls++;
         const out = await runTool(block.name, block.input, opts);
         for (const s of out.sources) sources.set(`${s.source_name}|${s.source_url}`, s);
         return {
@@ -120,5 +156,11 @@ export async function runChat(opts: RunChatOptions): Promise<RunChatResult> {
   }
 
   emit({ type: "done" });
+  const usage = {
+    input_tokens: meter.input_tokens,
+    output_tokens: meter.output_tokens,
+    cache_read_input_tokens: meter.cache_read_input_tokens,
+    cache_creation_input_tokens: meter.cache_creation_input_tokens,
+  };
   return { text, toolCalls, sources: [...sources.values()], stopReason, usage };
 }

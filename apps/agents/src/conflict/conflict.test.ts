@@ -5,6 +5,9 @@ import { isCredible } from "./credibility";
 import { templateExplanation } from "./explain";
 import { estimateImpact } from "./impact";
 import { looksLikeVesselIncident } from "./prefilter";
+import { CONFLICT_SOURCES, CONFLICT_YOUTUBE_QUERY } from "./sources";
+import { parseMastodonStatuses } from "../waste/sources/mastodon";
+import { parseYouTubeSearch } from "../waste/sources/youtube";
 
 const row = (over: Partial<IncidentReportRow>): IncidentReportRow => ({
   agent_item_id: 1,
@@ -171,5 +174,59 @@ describe("template explanation", () => {
     expect(text).toMatch(/Corroborated by 2/);
     expect(text).toMatch(/Impact estimate/);
     expect(text).toMatch(/inside Dunaiskyi/);
+  });
+});
+
+describe("conflict sources", () => {
+  it("reads GDELT, YouTube and Mastodon under their own keys", () => {
+    expect(CONFLICT_SOURCES.map((s) => s.key)).toEqual([
+      "gdelt-conflict",
+      "youtube-conflict",
+      "mastodon-conflict",
+    ]);
+  });
+
+  it("builds the YouTube query with OR, not pipes, and names our seas", () => {
+    expect(CONFLICT_YOUTUBE_QUERY).not.toContain("|");
+    expect(CONFLICT_YOUTUBE_QUERY).toContain('"drone" OR');
+    expect(CONFLICT_YOUTUBE_QUERY).toContain('"Black Sea"');
+  });
+
+  it("tags parsed items with the source key it is given", () => {
+    // SYNTHETIC FIXTURES shaped like each API's response.
+    const yt = parseYouTubeSearch(
+      {
+        items: [
+          {
+            id: { videoId: "abc" },
+            snippet: {
+              publishedAt: "2026-12-01T00:00:00Z",
+              title: "Drone hits tanker",
+              description: "Test",
+              channelTitle: "Test channel",
+              channelId: "c1",
+            },
+          },
+        ],
+      },
+      "youtube-conflict",
+    );
+    expect(yt[0]!.sourceKey).toBe("youtube-conflict");
+    const md = parseMastodonStatuses(
+      [
+        {
+          id: "1",
+          url: "https://mastodon.social/@t/1",
+          uri: "https://mastodon.social/users/t/statuses/1",
+          created_at: "2026-12-01T00:00:00Z",
+          language: "en",
+          content: "<p>Test post</p>",
+          account: { acct: "t", url: "https://mastodon.social/@t" },
+          media_attachments: [],
+        },
+      ],
+      "mastodon-conflict",
+    );
+    expect(md[0]!.sourceKey).toBe("mastodon-conflict");
   });
 });

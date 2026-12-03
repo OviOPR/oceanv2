@@ -44,7 +44,7 @@ export function stripHtml(html: string): string {
     .trim();
 }
 
-export function parseMastodonStatuses(data: unknown): RawItem[] {
+export function parseMastodonStatuses(data: unknown, sourceKey = "mastodon"): RawItem[] {
   return z
     .array(statusSchema)
     .parse(data)
@@ -55,7 +55,7 @@ export function parseMastodonStatuses(data: unknown): RawItem[] {
         ? s.account.acct
         : `${s.account.acct}@mastodon.social`;
       return {
-        sourceKey: "mastodon",
+        sourceKey,
         sourceName: `@${acct} (Mastodon)`,
         url: s.url ?? s.uri,
         title: text.split("\n")[0]!.slice(0, 140),
@@ -68,32 +68,42 @@ export function parseMastodonStatuses(data: unknown): RawItem[] {
     });
 }
 
-export const mastodonSource: WasteSource = {
-  key: "mastodon",
-  name: "Mastodon hashtags",
-  requiredEnv: [],
-  fetch: async ({ days, log }) => {
-    const since = Date.now() - days * 864e5;
-    const items: RawItem[] = [];
-    for (const tag of MASTODON_TAGS) {
-      let maxId: string | undefined;
-      let count = 0;
-      for (let page = 0; page < MAX_PAGES_PER_TAG; page++) {
-        const url = new URL(`${INSTANCE}/api/v1/timelines/tag/${tag}`);
-        url.searchParams.set("limit", String(PAGE));
-        if (maxId) url.searchParams.set("max_id", maxId);
-        const raw = (await fetchJson<{ id: string; created_at: string }[]>(url)) ?? [];
-        const batch = parseMastodonStatuses(raw).filter((i) => Date.parse(i.publishedAt!) >= since);
-        items.push(...batch);
-        count += batch.length;
-        const oldest = raw.at(-1);
-        if (raw.length < PAGE || !oldest || Date.parse(oldest.created_at) < since) break;
-        maxId = oldest.id;
+export function makeMastodonSource(
+  key: string,
+  name: string,
+  tags: readonly string[],
+): WasteSource {
+  return {
+    key,
+    name,
+    requiredEnv: [],
+    fetch: async ({ days, log }) => {
+      const since = Date.now() - days * 864e5;
+      const items: RawItem[] = [];
+      for (const tag of tags) {
+        let maxId: string | undefined;
+        let count = 0;
+        for (let page = 0; page < MAX_PAGES_PER_TAG; page++) {
+          const url = new URL(`${INSTANCE}/api/v1/timelines/tag/${tag}`);
+          url.searchParams.set("limit", String(PAGE));
+          if (maxId) url.searchParams.set("max_id", maxId);
+          const raw = (await fetchJson<{ id: string; created_at: string }[]>(url)) ?? [];
+          const batch = parseMastodonStatuses(raw, key).filter(
+            (i) => Date.parse(i.publishedAt!) >= since,
+          );
+          items.push(...batch);
+          count += batch.length;
+          const oldest = raw.at(-1);
+          if (raw.length < PAGE || !oldest || Date.parse(oldest.created_at) < since) break;
+          maxId = oldest.id;
+          await sleep(1000);
+        }
+        log(`${key} #${tag}: ${count} posts`);
         await sleep(1000);
       }
-      log(`mastodon #${tag}: ${count} posts`);
-      await sleep(1000);
-    }
-    return items;
-  },
-};
+      return items;
+    },
+  };
+}
+
+export const mastodonSource = makeMastodonSource("mastodon", "Mastodon hashtags", MASTODON_TAGS);

@@ -33,9 +33,9 @@ const searchSchema = z.object({
   ),
 });
 
-export function parseYouTubeSearch(data: unknown): RawItem[] {
+export function parseYouTubeSearch(data: unknown, sourceKey = "youtube"): RawItem[] {
   return searchSchema.parse(data).items.map(({ id, snippet: s }) => ({
-    sourceKey: "youtube",
+    sourceKey,
     sourceName: `${s.channelTitle} (YouTube)`,
     url: `https://www.youtube.com/watch?v=${id.videoId}`,
     title: s.title,
@@ -47,21 +47,25 @@ export function parseYouTubeSearch(data: unknown): RawItem[] {
   }));
 }
 
-export const youtubeSource: WasteSource = {
-  key: "youtube",
-  name: "YouTube search",
-  requiredEnv: ["YOUTUBE_API_KEY"],
-  fetch: async ({ days, log }) => {
-    const url = new URL("https://www.googleapis.com/youtube/v3/search");
-    url.searchParams.set("part", "snippet");
-    url.searchParams.set("type", "video");
-    url.searchParams.set("order", "date");
-    url.searchParams.set("maxResults", "50");
-    url.searchParams.set("q", YOUTUBE_QUERY);
-    url.searchParams.set("publishedAfter", new Date(Date.now() - days * 864e5).toISOString());
-    url.searchParams.set("key", requireEnv("YOUTUBE_API_KEY"));
-    const items = parseYouTubeSearch(await fetchJson(url));
-    log(`youtube: ${items.length} videos`);
-    return items;
-  },
-};
+export function makeYouTubeSource(key: string, name: string, query: string): WasteSource {
+  return {
+    key,
+    name,
+    requiredEnv: ["YOUTUBE_API_KEY"],
+    fetch: async ({ days, log }) => {
+      const url = new URL("https://www.googleapis.com/youtube/v3/search");
+      url.searchParams.set("part", "snippet");
+      url.searchParams.set("type", "video");
+      url.searchParams.set("order", "date");
+      url.searchParams.set("maxResults", "50");
+      url.searchParams.set("q", query);
+      url.searchParams.set("publishedAfter", new Date(Date.now() - days * 864e5).toISOString());
+      url.searchParams.set("key", requireEnv("YOUTUBE_API_KEY"));
+      const items = parseYouTubeSearch(await fetchJson(url), key);
+      log(`${key}: ${items.length} videos`);
+      return items;
+    },
+  };
+}
+
+export const youtubeSource = makeYouTubeSource("youtube", "YouTube search", YOUTUBE_QUERY);

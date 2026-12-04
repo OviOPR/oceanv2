@@ -178,11 +178,13 @@ describe("template explanation", () => {
 });
 
 describe("conflict sources", () => {
-  it("reads GDELT, YouTube and Mastodon under their own keys", () => {
+  it("reads every source under its own key", () => {
     expect(CONFLICT_SOURCES.map((s) => s.key)).toEqual([
       "gdelt-conflict",
       "youtube-conflict",
       "mastodon-conflict",
+      "rss-conflict",
+      "wikipedia-ship-losses",
     ]);
   });
 

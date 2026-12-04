@@ -67,7 +67,8 @@ export function makeGdeltSource(
         url.searchParams.set("maxrecords", "250");
         url.searchParams.set("sort", "datedesc");
         url.searchParams.set("timespan", `${days}d`);
-        const res = await fetchWithRetry(url, {}, { retries: 0 });
+        // GDELT answers bursts with 429 for a while: back off 10 s, 20 s, 40 s.
+        const res = await fetchWithRetry(url, {}, { retries: 3, backoffMs: 10_000 });
         try {
           const batch = parseGdeltResponse(await res.text()).map((it) => ({
             ...it,

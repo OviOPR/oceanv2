@@ -26,11 +26,16 @@ export interface ConflictPipelineOptions {
   budgetUsd?: number;
   trigger: RunTrigger;
   items?: RawItem[];
+  /** Only these source keys (e.g. a one-off Wikipedia backfill). */
+  only?: readonly string[];
   log?: (m: string) => void;
 }
 
 export async function runConflictPipeline(opts: ConflictPipelineOptions) {
   const { sql, client, days } = opts;
+  const sources = opts.only
+    ? CONFLICT_SOURCES.filter((s) => opts.only!.includes(s.key))
+    : CONFLICT_SOURCES;
   const maxItems = opts.maxItems ?? 60;
   const budget = opts.budgetUsd ?? 1.5;
   const log = opts.log ?? ((m: string) => console.log(`[conflict] ${m}`));
@@ -41,7 +46,7 @@ export async function runConflictPipeline(opts: ConflictPipelineOptions) {
     input: {
       days,
       maxItems,
-      sources: opts.items ? "provided" : CONFLICT_SOURCES.map((s) => s.key),
+      sources: opts.items ? "provided" : sources.map((s) => s.key),
     },
     maxSteps: Math.ceil(maxItems / BATCH) + 20,
     budgetUsd: budget,
@@ -63,7 +68,7 @@ export async function runConflictPipeline(opts: ConflictPipelineOptions) {
   };
 
   try {
-    const raw = opts.items ?? (await fetchSources(CONFLICT_SOURCES, { days, rec, log }));
+    const raw = opts.items ?? (await fetchSources(sources, { days, rec, log }));
     const { fresh, stats: collected } = await storeAndDedupe(sql, rec, raw, {
       sourcePrefix: "conflict",
       isRelevant: looksLikeVesselIncident,

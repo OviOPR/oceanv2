@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { EXAMPLE_QUESTIONS as EXAMPLES } from "@/lib/chat/examples";
+import { useEffect, useId, useRef, useState } from "react";
+import type { MapContext } from "@ocean/shared";
+import { EXAMPLE_QUESTIONS } from "@/lib/chat/examples";
 import type { ChatEvent, Source } from "@/lib/chat/types";
 import { NereusMark } from "@/components/brand/NereusMark";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -77,7 +78,27 @@ function Sources({ sources }: { sources: Source[] }) {
   );
 }
 
-export function Chat() {
+interface ChatProps {
+  /** "page" = the full /chat page; "panel" = the side panel on the map. */
+  variant?: "page" | "panel";
+  examples?: readonly string[];
+  /** Map page only: what the user sees, sent with each question. */
+  getMapContext?: () => MapContext | undefined;
+  /** Puts text in the input (not sent) whenever `key` changes. */
+  draft?: { text: string; key: number };
+  onClose?: () => void;
+}
+
+export function Chat({
+  variant = "page",
+  examples = EXAMPLE_QUESTIONS,
+  getMapContext,
+  draft,
+  onClose,
+}: ChatProps = {}) {
+  const panel = variant === "panel";
+  const inputId = useId();
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -92,9 +113,17 @@ export function Chat() {
 
   // /chat?q=… (links from the home page) types the question in; the visitor sends it.
   useEffect(() => {
+    if (panel) return;
     const q = new URLSearchParams(window.location.search).get("q");
     if (q) setInput(q.slice(0, 500));
-  }, []);
+  }, [panel]);
+
+  // "Ask about this" on the map: type the question in, focus, let the visitor send it.
+  useEffect(() => {
+    if (!draft) return;
+    setInput(draft.text.slice(0, 500));
+    inputRef.current?.focus();
+  }, [draft]);
 
   const updateLast = (fn: (m: Message) => Message) =>
     setMessages((all) => [...all.slice(0, -1), fn(all.at(-1)!)]);
@@ -122,6 +151,7 @@ export function Chat() {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({
           messages: history.slice(-20).map(({ role, content }) => ({ role, content })),
+          map_context: getMapContext?.(),
         }),
         signal: controller.signal,
       });
@@ -162,9 +192,64 @@ export function Chat() {
   }
 
   return (
-    <div className="mx-auto flex h-full w-full max-w-3xl flex-col px-4 sm:px-6">
-      <div className="flex-1 overflow-y-auto py-6" aria-live="polite">
-        {messages.length === 0 ? (
+    <div
+      className={
+        panel
+          ? "flex h-full w-full flex-col px-4"
+          : "mx-auto flex h-full w-full max-w-3xl flex-col px-4 sm:px-6"
+      }
+    >
+      {panel && (
+        <div className="border-line -mx-4 flex items-center gap-3 border-b px-4 py-3">
+          <NereusMark size={28} className="shrink-0" />
+          <div className="min-w-0 flex-1">
+            <h2 className="text-[15px] font-semibold leading-tight">Ask Nereus</h2>
+            <p className="text-muted truncate text-[12px]">Knows what&apos;s on your map</p>
+          </div>
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close assistant"
+              className="bg-fill text-muted hover:text-ink grid h-8 w-8 shrink-0 place-items-center rounded-full transition-colors"
+            >
+              <svg
+                viewBox="0 0 24 24"
+                className="h-4 w-4"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2.4"
+                aria-hidden
+              >
+                <path d="M6 6l12 12M18 6 6 18" strokeLinecap="round" />
+              </svg>
+            </button>
+          )}
+        </div>
+      )}
+      <div className={`flex-1 overflow-y-auto ${panel ? "py-4" : "py-6"}`} aria-live="polite">
+        {messages.length === 0 && panel ? (
+          <div className="flex flex-col gap-4 pt-2">
+            <p className="text-muted text-[14px] leading-relaxed">
+              Ask about the ocean in general, or about what you see on the map: the area in view,
+              the layers you have on and the point you selected. Every answer comes from our data,
+              with sources.
+            </p>
+            <ul className="flex flex-col gap-2">
+              {examples.map((q) => (
+                <li key={q}>
+                  <button
+                    type="button"
+                    onClick={() => send(q)}
+                    className="bg-surface hover:bg-fill w-full rounded-2xl px-3.5 py-2.5 text-left text-[14px] shadow-[var(--shadow-float)] transition-colors"
+                  >
+                    {q}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : messages.length === 0 ? (
           <div className="flex flex-col items-center gap-8 pt-10 text-center">
             <NereusMark size={56} />
             <div>
@@ -175,7 +260,7 @@ export function Chat() {
               </p>
             </div>
             <ul className="grid w-full gap-2 text-left sm:grid-cols-2">
-              {EXAMPLES.map((q) => (
+              {examples.map((q) => (
                 <li key={q}>
                   <button
                     type="button"
@@ -189,17 +274,19 @@ export function Chat() {
             </ul>
           </div>
         ) : (
-          <ol className="flex flex-col gap-6">
+          <ol className={`flex flex-col ${panel ? "gap-5" : "gap-6"}`}>
             {messages.map((m, i) => (
               <li key={i} className={m.role === "user" ? "flex justify-end" : "flex gap-3"}>
                 {m.role === "user" ? (
-                  <p className="bg-accent text-accent-ink max-w-[85%] whitespace-pre-wrap rounded-[1.25rem] rounded-br-md px-4 py-2.5 text-[15px]">
+                  <p
+                    className={`bg-accent text-accent-ink max-w-[85%] whitespace-pre-wrap rounded-[1.25rem] rounded-br-md px-4 py-2.5 ${panel ? "text-[14px]" : "text-[15px]"}`}
+                  >
                     {m.content}
                   </p>
                 ) : (
                   <>
-                    <NereusMark size={28} className="mt-0.5 shrink-0" />
-                    <div className="min-w-0 flex-1 text-[15px]">
+                    {!panel && <NereusMark size={28} className="mt-0.5 shrink-0" />}
+                    <div className={`min-w-0 flex-1 ${panel ? "text-[14px]" : "text-[15px]"}`}>
                       {m.tools && m.tools.length > 0 && (
                         <p className="text-muted mb-2 flex items-center gap-2 text-[12px]">
                           {m.pending && (
@@ -250,11 +337,12 @@ export function Chat() {
         className="pb-2 pt-3"
       >
         <div className="bg-surface border-line flex items-end gap-2 rounded-[1.5rem] border py-1.5 pl-4 pr-1.5 shadow-[var(--shadow-float)]">
-          <label htmlFor="chat-input" className="sr-only">
+          <label htmlFor={inputId} className="sr-only">
             Your question
           </label>
           <textarea
-            id="chat-input"
+            ref={inputRef}
+            id={inputId}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => {
@@ -265,7 +353,11 @@ export function Chat() {
             }}
             rows={1}
             maxLength={4000}
-            placeholder="Ask about protected areas, species, fishing…"
+            placeholder={
+              panel
+                ? "Ask about this area, or anything else…"
+                : "Ask about protected areas, species, fishing…"
+            }
             className="placeholder:text-muted max-h-40 min-h-[2.25rem] flex-1 resize-none bg-transparent py-1.5 text-[15px] outline-none [field-sizing:content]"
           />
           <button

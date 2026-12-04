@@ -10,6 +10,8 @@ interface Props {
   selection: Selection;
   config: LayerConfig;
   onClose: () => void;
+  /** Opens the assistant with a question about this feature. */
+  onAsk?: () => void;
 }
 
 function safeHttpUrl(value: unknown): string | null {
@@ -42,7 +44,7 @@ function Group({ title, children }: { title: string; children: React.ReactNode }
   );
 }
 
-export function FeatureDrawer({ selection, config, onClose }: Props) {
+export function FeatureDrawer({ selection, config, onClose, onAsk }: Props) {
   const p = selection.feature.properties;
   const closeRef = useRef<HTMLButtonElement>(null);
 
@@ -128,6 +130,16 @@ export function FeatureDrawer({ selection, config, onClose }: Props) {
           found this in news or social media. No independent source has confirmed it and no analyst
           has reviewed it yet. It is not counted in our numbers.
         </p>
+      )}
+
+      {onAsk && (
+        <button
+          type="button"
+          onClick={onAsk}
+          className="bg-accent mt-4 w-full rounded-full px-4 py-2.5 text-[14px] font-medium text-white transition-opacity hover:opacity-90"
+        >
+          Ask Nereus about this
+        </button>
       )}
 
       {summary && <p className="mt-4 px-1 text-[15px] leading-relaxed">{summary}</p>}

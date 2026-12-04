@@ -7,7 +7,7 @@ import { newChatMeter, runChat } from "@/lib/chat/run-chat";
 import type { ChatEvent } from "@/lib/chat/types";
 import { createClient } from "@/lib/supabase/server";
 import { checkRateLimit, POLICIES } from "@/lib/security/rate-limit";
-import { redact } from "@ocean/shared";
+import { mapContextSchema, redact } from "@ocean/shared";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -18,6 +18,8 @@ const bodySchema = z.object({
     .min(1)
     .max(20)
     .refine((m) => m.at(-1)?.role === "user", "The last message must be from the user."),
+  /** Sent by the map page: the view the question is about. */
+  map_context: mapContextSchema.optional(),
 });
 
 const json = (status: number, error: string, headers?: HeadersInit) =>
@@ -80,6 +82,7 @@ export async function POST(request: NextRequest) {
           embedQuery,
           signal: request.signal,
           meter,
+          mapContext: body.data.map_context,
         });
       } catch (err) {
         outcome = request.signal.aborted ? "aborted" : "error";

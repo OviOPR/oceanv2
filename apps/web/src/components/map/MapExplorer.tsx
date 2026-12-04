@@ -21,6 +21,9 @@ import { Timeline } from "./Timeline";
 import { FeatureDrawer } from "./FeatureDrawer";
 import { LayerPanel } from "./LayerPanel";
 import { isRegionId, REGIONS } from "@/lib/map/regions";
+import { askAboutQuestion, toMapContext } from "@/lib/map/context";
+import { MAP_EXAMPLE_QUESTIONS } from "@/lib/chat/examples";
+import { Chat } from "@/components/chat/Chat";
 
 // Free OpenStreetMap-based vector tiles, no API key (https://openfreemap.org).
 // Light and dark basemaps follow the visitor's system appearance.
@@ -144,6 +147,20 @@ export default function MapExplorer() {
   const [timelineDay, setTimelineDay] = useState<string | null>(null);
   const [mapError, setMapError] = useState<string | null>(null);
   const [dark, setDark] = useState(prefersDark);
+  // Assistant side panel: kept mounted while closed so the conversation survives.
+  const [chatOpen, setChatOpen] = useState(false);
+  const [chatDraft, setChatDraft] = useState<{ text: string; key: number }>();
+  const getMapContext = useCallback(
+    () => toMapContext(bbox, visible, selection),
+    [bbox, visible, selection],
+  );
+  const closeChat = useCallback(() => setChatOpen(false), []);
+
+  // The map area changes width when the panel opens or closes.
+  useEffect(() => {
+    const id = requestAnimationFrame(() => mapRef.current?.resize());
+    return () => cancelAnimationFrame(id);
+  }, [chatOpen]);
 
   // Create the map once.
   useEffect(() => {
@@ -275,41 +292,81 @@ export default function MapExplorer() {
   const toggle = (key: LayerKey) => setVisible((v) => ({ ...v, [key]: !v[key] }));
 
   return (
-    <div className="relative h-full w-full overflow-hidden">
-      {/* MapLibre forces position:relative on its container, so size it via a wrapper. */}
-      <div className="absolute inset-0">
-        <div ref={containerRef} className="h-full w-full" aria-label="Ocean map" role="region" />
+    <div className="relative flex h-full w-full overflow-hidden">
+      <div className="relative min-w-0 flex-1 overflow-hidden">
+        {/* MapLibre forces position:relative on its container, so size it via a wrapper. */}
+        <div className="absolute inset-0">
+          <div ref={containerRef} className="h-full w-full" aria-label="Ocean map" role="region" />
+        </div>
+        {mapError && (
+          <p
+            role="alert"
+            className="material border-line absolute left-1/2 top-3 z-20 -translate-x-1/2 rounded-full border px-4 py-2 text-sm text-red-600 dark:text-red-400"
+          >
+            {mapError}
+          </p>
+        )}
+        <LayerPanel visible={visible} layers={layers} onToggle={toggle} />
+        {visible.conflict && bounds && (
+          <Timeline
+            min={bounds.min}
+            max={bounds.max}
+            value={timelineDay ?? bounds.max}
+            shown={upTo(conflictFeatures, timelineDay ?? bounds.max).length}
+            total={conflictFeatures.length}
+            onChange={(d) => setTimelineDay(d === bounds.max ? null : d)}
+          />
+        )}
+        {selection && (
+          <FeatureDrawer
+            selection={selection}
+            config={
+              selection.layerId === "overlap"
+                ? OVERLAP_LAYER
+                : LAYERS[selection.layerId as MapLayerId]
+            }
+            onClose={() => setSelection(null)}
+            onAsk={() => {
+              setChatDraft({ text: askAboutQuestion(selection), key: Date.now() });
+              setChatOpen(true);
+            }}
+          />
+        )}
+        {!chatOpen && (
+          <button
+            type="button"
+            onClick={() => setChatOpen(true)}
+            aria-expanded={false}
+            aria-controls="map-assistant"
+            className="material border-line text-ink absolute right-3 top-[4.25rem] z-[5] flex items-center gap-2 rounded-full border px-4 py-2 text-[14px] font-medium shadow-sm sm:top-3"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              className="text-accent h-4 w-4"
+              fill="currentColor"
+              aria-hidden
+            >
+              <path d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9z" />
+              <path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" />
+            </svg>
+            Ask Nereus
+          </button>
+        )}
       </div>
-      {mapError && (
-        <p
-          role="alert"
-          className="material border-line absolute left-1/2 top-3 z-20 -translate-x-1/2 rounded-full border px-4 py-2 text-sm text-red-600 dark:text-red-400"
-        >
-          {mapError}
-        </p>
-      )}
-      <LayerPanel visible={visible} layers={layers} onToggle={toggle} />
-      {visible.conflict && bounds && (
-        <Timeline
-          min={bounds.min}
-          max={bounds.max}
-          value={timelineDay ?? bounds.max}
-          shown={upTo(conflictFeatures, timelineDay ?? bounds.max).length}
-          total={conflictFeatures.length}
-          onChange={(d) => setTimelineDay(d === bounds.max ? null : d)}
+      <aside
+        id="map-assistant"
+        aria-label="Nereus assistant"
+        hidden={!chatOpen}
+        className="bg-canvas border-line absolute inset-x-0 bottom-0 z-30 h-[78%] overflow-hidden rounded-t-[1.5rem] border-t shadow-[0_-8px_32px_rgb(0_0_0/0.18)] sm:static sm:z-auto sm:h-full sm:w-[24rem] sm:shrink-0 sm:rounded-none sm:border-l sm:border-t-0 sm:shadow-none lg:w-[26rem]"
+      >
+        <Chat
+          variant="panel"
+          examples={MAP_EXAMPLE_QUESTIONS}
+          getMapContext={getMapContext}
+          draft={chatDraft}
+          onClose={closeChat}
         />
-      )}
-      {selection && (
-        <FeatureDrawer
-          selection={selection}
-          config={
-            selection.layerId === "overlap"
-              ? OVERLAP_LAYER
-              : LAYERS[selection.layerId as MapLayerId]
-          }
-          onClose={() => setSelection(null)}
-        />
-      )}
+      </aside>
     </div>
   );
 }

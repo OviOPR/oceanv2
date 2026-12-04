@@ -53,6 +53,13 @@ export const searchDocumentsInput = z.object({
 });
 export const findProtectedAreasInput = z.object({ name: z.string().min(2).max(100) });
 export const areaSummaryInput = z.object({ area_id: z.number().int().positive() });
+export const findHotspotsInput = z
+  .object({
+    region: z.enum(["black_sea", "mediterranean"]).optional(),
+    bbox: bboxSchema.optional(),
+    max_results: z.number().int().min(1).max(20).optional(),
+  })
+  .refine((v) => v.region || v.bbox, "Provide either region or bbox");
 export const getEventInput = z.object({
   layer: z.enum(MAP_LAYER_IDS),
   id: z.number().int().positive(),
@@ -158,6 +165,29 @@ export const TOOLS: Tool[] = [
       required: ["layer", "id"],
     },
   },
+  {
+    name: "find_hotspots",
+    description:
+      "Find critical points: protected areas (WDPA) inside a region or bounding box where pressures meet protection. Returns the areas ranked by verified pressure points inside them (pressure events, waste hotspots, conflict incidents), then by apparent fishing effort (hours), with area_id (usable with get_area_summary) and provenance. Unverified agent reports are not counted.",
+    eager_input_streaming: true,
+    input_schema: {
+      type: "object",
+      properties: {
+        region: {
+          type: "string",
+          enum: ["black_sea", "mediterranean"],
+          description: "Shortcut instead of bbox",
+        },
+        bbox: bboxJson,
+        max_results: {
+          type: "integer",
+          minimum: 1,
+          maximum: 20,
+          description: "Areas to return (default 10)",
+        },
+      },
+    },
+  },
 ];
 
 export const TOOL_LABELS: Record<string, string> = {
@@ -166,6 +196,7 @@ export const TOOL_LABELS: Record<string, string> = {
   find_protected_areas: "Looking up protected areas",
   get_area_summary: "Summarising area",
   get_event: "Fetching details",
+  find_hotspots: "Finding hotspots",
 };
 
 // ---------------------------------------------------------------------------
@@ -370,12 +401,68 @@ async function getEvent(
   return { content: feature, sources: sourcesFrom([feature.properties]) };
 }
 
+/** Ranks overlap areas: most verified pressure points first, then fishing hours (pure). */
+export function rankHotspots(features: { id: number; properties: Props }[], max = 10) {
+  const n = (v: unknown) => Number(v) || 0;
+  const rows = features.map(({ id, properties: p }) => ({
+    area_id: id,
+    name: p.name,
+    designation: p.designation,
+    iucn_category: p.iucn_category,
+    pressure_count: n(p.pressure_count),
+    pressure_events: n(p.pressure_events),
+    waste_hotspots: n(p.waste_hotspots),
+    conflict_incidents: n(p.conflict_incidents),
+    fishing_hours: n(p.fishing_hours),
+    source_name: p.source_name,
+    source_url: p.source_url,
+    status: p.status,
+    confidence: p.confidence,
+  }));
+  rows.sort((a, b) => b.pressure_count - a.pressure_count || b.fishing_hours - a.fishing_hours);
+  return {
+    total: rows.length,
+    with_pressure_points: rows.filter((r) => r.pressure_count > 0).length,
+    top: rows.slice(0, max),
+  };
+}
+
+async function findHotspots(
+  input: z.infer<typeof findHotspotsInput>,
+  ctx: ToolContext,
+): Promise<ToolOutput> {
+  const [minLon, minLat, maxLon, maxLat] = input.bbox ?? REGIONS[input.region!];
+  const { data, error } = await ctx.supabase.rpc("overlap_pressure_protection", {
+    p_min_lon: minLon,
+    p_min_lat: minLat,
+    p_max_lon: maxLon,
+    p_max_lat: maxLat,
+  });
+  if (error) throw new Error("hotspot query failed");
+  const fc = data as { features: { id: number; properties: Props }[]; method?: string };
+  const ranked = rankHotspots(fc.features ?? [], input.max_results ?? 10);
+  return {
+    content: {
+      bbox: [minLon, minLat, maxLon, maxLat],
+      method: fc.method,
+      protected_areas_with_pressure_or_fishing: ranked.total,
+      with_verified_pressure_points: ranked.with_pressure_points,
+      top: ranked.top,
+      note: ranked.total
+        ? undefined
+        : "No protected area in this view contains verified pressure points or fishing effort.",
+    },
+    sources: sourcesFrom(ranked.top as Props[]),
+  };
+}
+
 const RUNNERS = {
   query_map_data: [queryMapDataInput, queryMapData],
   search_documents: [searchDocumentsInput, searchDocuments],
   find_protected_areas: [findProtectedAreasInput, findProtectedAreas],
   get_area_summary: [areaSummaryInput, getAreaSummary],
   get_event: [getEventInput, getEvent],
+  find_hotspots: [findHotspotsInput, findHotspots],
 } as const;
 
 export async function runTool(name: string, input: unknown, ctx: ToolContext): Promise<ToolOutput> {

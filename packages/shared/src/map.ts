@@ -35,3 +35,31 @@ export const bboxSchema = z.string().transform((s, ctx) => {
   }
   return clamped;
 });
+
+/** Layers a map view can show: the data layers plus the pressure × protection overlap. */
+export const MAP_VIEW_LAYER_IDS = [...MAP_LAYER_IDS, "overlap"] as const;
+export type MapViewLayerId = (typeof MAP_VIEW_LAYER_IDS)[number];
+
+/**
+ * What the user sees on the map, sent with a chat question from the map page
+ * so the assistant can answer "what's here?". Validated at the API boundary.
+ */
+export const mapContextSchema = z.object({
+  bbox: z
+    .tuple([
+      z.number().min(-180).max(180),
+      z.number().min(-90).max(90),
+      z.number().min(-180).max(180),
+      z.number().min(-90).max(90),
+    ])
+    .refine(([a, b, c, d]) => a < c && b < d, "bbox min must be below max"),
+  layers: z.array(z.enum(MAP_VIEW_LAYER_IDS)).max(MAP_VIEW_LAYER_IDS.length),
+  selected: z
+    .object({
+      layer: z.enum(MAP_VIEW_LAYER_IDS),
+      id: z.number().int().positive(),
+      title: z.string().max(200),
+    })
+    .optional(),
+});
+export type MapContext = z.infer<typeof mapContextSchema>;

@@ -1,5 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { costUsd } from "@ocean/shared";
+import { costUsd, type MapContext } from "@ocean/shared";
 import { SYSTEM_PROMPT } from "./system-prompt";
 import { runTool, TOOL_LABELS, TOOLS, type ToolContext } from "./tools";
 import type { ChatEvent, ChatTurn, Source } from "./types";
@@ -37,6 +37,30 @@ export interface RunChatOptions extends ToolContext {
   signal?: AbortSignal;
   /** Optional usage meter; the caller logs it after the turn. */
   meter?: ChatMeter;
+  /** What the user sees on the map (map page only); prefixed to the latest question. */
+  mapContext?: MapContext;
+}
+
+const round4 = (n: number) => Math.round(n * 1e4) / 1e4;
+
+/**
+ * The <map_view> block put before the latest question. Built only from
+ * validated fields; the system prompt stays byte-stable for prompt caching.
+ */
+export function mapViewNote(c: MapContext): string {
+  const lines = [
+    "<map_view>",
+    `bbox: [${c.bbox.map(round4).join(", ")}]`,
+    `layers switched on: ${c.layers.length ? c.layers.join(", ") : "none"}`,
+  ];
+  if (c.selected) {
+    const title = c.selected.title.replace(/[<>\n\r]/g, " ").trim();
+    lines.push(
+      `selected feature: layer ${c.selected.layer}, id ${c.selected.id}, title "${title}"`,
+    );
+  }
+  lines.push("</map_view>");
+  return lines.join("\n");
 }
 
 export interface RunChatResult {
@@ -60,9 +84,12 @@ export async function runChat(opts: RunChatOptions): Promise<RunChatResult> {
   const { client, history, emit, signal } = opts;
   // Earlier turns are replayed as plain text; within this turn the model's
   // content (thinking + tool_use blocks) is passed back unchanged.
-  const messages: Anthropic.Beta.BetaMessageParam[] = history.map((t) => ({
+  const messages: Anthropic.Beta.BetaMessageParam[] = history.map((t, i) => ({
     role: t.role,
-    content: t.content,
+    content:
+      opts.mapContext && i === history.length - 1
+        ? `${mapViewNote(opts.mapContext)}\n\n${t.content}`
+        : t.content,
   }));
   const sources = new Map<string, Source>();
   const toolCalls: RunChatResult["toolCalls"] = [];

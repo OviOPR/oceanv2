@@ -1,9 +1,17 @@
 import Link from "next/link";
 import { z } from "zod";
-import { NereusMark } from "@/components/brand/NereusMark";
-import { ArtAgents, ArtChat, ArtMap } from "@/components/home/CapabilityArt";
 import { HeroOcean } from "@/components/home/HeroOcean";
+import { ReportCard } from "@/components/home/ReportCard";
 import { askHref, EXAMPLE_QUESTIONS } from "@/lib/chat/examples";
+import {
+  FEED_COLUMNS,
+  FEED_KIND_LABEL,
+  FEED_KINDS,
+  isFeedKind,
+  toFeedItems,
+  type FeedItem,
+  type FeedKind,
+} from "@/lib/home/feed";
 import { REGIONS, type RegionId } from "@/lib/map/regions";
 import { createClient } from "@/lib/supabase/server";
 
@@ -54,8 +62,48 @@ const STATUSES = [
 
 const fmt = (n: number) => n.toLocaleString("en");
 
-export default async function Home() {
-  const stats = await loadStats();
+const FEED_TABLE: Record<FeedKind, string> = {
+  waste: "waste_hotspots",
+  conflict: "conflict_incidents",
+  pressure: "pressure_events",
+};
+const FEED_SIZE = 9;
+
+/** Newest agent-written reports the visitor may see (RLS applies). Null if the database is unavailable. */
+async function loadFeed(kinds: readonly FeedKind[]): Promise<FeedItem[] | null> {
+  const supabase = await createClient();
+  if (!supabase) return null;
+  const results = await Promise.all(
+    kinds.map((k) =>
+      supabase
+        .from(FEED_TABLE[k])
+        .select(FEED_COLUMNS[k])
+        .not("agent_run_id", "is", null)
+        .order("created_at", { ascending: false })
+        .limit(FEED_SIZE),
+    ),
+  );
+  if (results.every((r) => r.error)) return null;
+  const rows: Partial<Record<FeedKind, unknown[]>> = {};
+  kinds.forEach((k, i) => {
+    rows[k] = results[i]!.data ?? [];
+  });
+  return toFeedItems(rows).slice(0, FEED_SIZE);
+}
+
+const SEA_COPY: Record<RegionId, string> = {
+  black_sea: "Protected areas, species, fishing effort and incidents around a semi-enclosed sea.",
+  mediterranean: "From the Alborán Sea to the Levant: pressures, protection and reported waste.",
+};
+
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ kind?: string | string[] }>;
+}) {
+  const { kind } = await searchParams;
+  const active = isFeedKind(kind) ? kind : null;
+  const [stats, feed] = await Promise.all([loadStats(), loadFeed(active ? [active] : FEED_KINDS)]);
   const numbers = stats
     ? [
         { n: stats.protected_areas, l: "marine protected areas" },
@@ -69,56 +117,114 @@ export default async function Home() {
 
   return (
     <main className="overflow-hidden">
-      {/* Hero */}
-      <section className="mx-auto flex max-w-4xl flex-col items-center px-4 pt-20 text-center sm:px-6 sm:pt-28">
-        <NereusMark size={72} className="animate-rise drop-shadow-sm" />
-        <h1
-          className="headline animate-rise mt-8 text-5xl sm:text-7xl"
-          style={{ animationDelay: "60ms" }}
-        >
-          The ocean,
-          <br />
-          <span className="bg-gradient-to-r from-[#0a84ff] via-[#32ade6] to-[#30b0c7] bg-clip-text text-transparent">
-            with sources.
-          </span>
-        </h1>
-        <p
-          className="text-muted animate-rise mt-6 max-w-2xl text-lg sm:text-xl"
-          style={{ animationDelay: "120ms" }}
-        >
-          Nereus brings together maps, data and AI for the Black Sea and the Mediterranean — and
-          shows you where every fact comes from.
+      {/* Banner: title set on the sea, like a front page masthead. */}
+      <section className="animate-rise mx-auto max-w-6xl px-4 pt-6 sm:px-6 sm:pt-8">
+        <HeroOcean className="h-[260px] sm:h-[360px]" legend={false} mobileMarkers={false}>
+          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/45 to-transparent p-6 pt-24 text-white sm:p-10 sm:pt-32">
+            <p className="text-[13px] font-semibold uppercase tracking-[0.1em] text-white/80">
+              Nereus · Black Sea &amp; Mediterranean
+            </p>
+            <h1 className="headline mt-2 text-5xl sm:text-7xl">Latest</h1>
+            <p className="mt-3 max-w-xl text-[15px] text-white/85 sm:text-[17px]">
+              Reports from our agents, the seas we map, and the numbers behind them — every item
+              with its source.
+            </p>
+          </div>
+        </HeroOcean>
+      </section>
+
+      {/* Entry points */}
+      <section className="mx-auto mt-20 max-w-6xl px-4 sm:px-6">
+        <p className="text-accent text-center text-[13px] font-semibold uppercase tracking-[0.1em]">
+          Start here
         </p>
-        <div
-          className="animate-rise mt-10 flex flex-wrap justify-center gap-3"
-          style={{ animationDelay: "180ms" }}
-        >
-          <Link
-            href="/map"
-            className="bg-accent text-accent-ink rounded-full px-6 py-3 text-[15px] font-medium transition-opacity hover:opacity-90"
-          >
-            Open the map
-          </Link>
-          <Link
+        <h2 className="headline mx-auto mt-3 max-w-[22ch] text-center text-4xl sm:text-5xl">
+          What&rsquo;s happening at sea.
+        </h2>
+        <div className="mt-12 grid gap-4 md:grid-cols-3">
+          <EntryTile
             href="/chat"
-            className="bg-fill text-ink hover:bg-fill/70 rounded-full px-6 py-3 text-[15px] font-medium transition-colors"
-          >
-            Ask Nereus
-          </Link>
+            eyebrow="Ask Nereus"
+            title="Ask the data."
+            body="Plain-language answers with a source, a status and a confidence for every claim."
+            cta="Ask a question"
+            background="linear-gradient(135deg, #1d3557, #0a84ff)"
+          />
+          {(Object.keys(REGIONS) as RegionId[]).map((id) => (
+            <EntryTile
+              key={id}
+              href={`/map?view=${id}`}
+              eyebrow="Ocean map"
+              title={REGIONS[id].name}
+              body={SEA_COPY[id]}
+              cta="Open the map"
+              background={`linear-gradient(135deg, ${REGIONS[id].tint[0]}, ${REGIONS[id].tint[1]})`}
+            />
+          ))}
         </div>
       </section>
 
-      <section
-        className="animate-rise mx-auto mt-16 max-w-6xl px-4 sm:mt-20 sm:px-6"
-        style={{ animationDelay: "260ms" }}
-      >
-        <HeroOcean />
+      {/* Latest reports: story cards */}
+      <section id="latest" className="bg-surface/60 border-line mt-24 scroll-mt-16 border-y">
+        <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
+          <p className="text-accent text-center text-[13px] font-semibold uppercase tracking-[0.1em]">
+            From the agents
+          </p>
+          <h2 className="headline mt-3 text-center text-4xl sm:text-5xl">Latest reports.</h2>
+          <p className="text-muted mx-auto mt-4 max-w-2xl text-center text-[15px]">
+            Waste hotspots, maritime incidents and pressure events found by our agents in news and
+            public posts. Unverified reports are faded and may be noise; they are never counted.
+          </p>
+
+          <nav aria-label="Filter reports" className="mt-8 flex flex-wrap justify-center gap-2">
+            <FilterChip href="/#latest" label="All reports" active={active === null} />
+            {FEED_KINDS.map((k) => (
+              <FilterChip
+                key={k}
+                href={`/?kind=${k}#latest`}
+                label={`${FEED_KIND_LABEL[k]}s`}
+                active={active === k}
+              />
+            ))}
+          </nav>
+
+          {feed === null ? (
+            <p className="text-muted mt-12 text-center text-[15px]">
+              Reports are unavailable right now.
+            </p>
+          ) : feed.length === 0 ? (
+            <p className="text-muted mt-12 text-center text-[15px]">
+              No agent reports here yet. When there are, they appear first as unverified.
+            </p>
+          ) : (
+            <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {feed.map((item) => (
+                <ReportCard key={item.key} item={item} />
+              ))}
+            </div>
+          )}
+
+          <div className="mt-10 flex flex-wrap justify-center gap-3">
+            <Link
+              href="/map"
+              className="bg-accent text-accent-ink rounded-full px-6 py-3 text-[15px] font-medium transition-opacity hover:opacity-90"
+            >
+              See them on the map
+            </Link>
+            <Link
+              href="/methodology"
+              className="bg-fill text-ink hover:bg-fill/70 rounded-full px-6 py-3 text-[15px] font-medium transition-colors"
+            >
+              How agents work
+            </Link>
+          </div>
+        </div>
       </section>
 
       {/* By the numbers — live from the database */}
       {numbers && (
         <section className="mx-auto mt-24 max-w-6xl px-4 sm:px-6">
-          <p className="text-muted text-center text-[13px] font-semibold uppercase tracking-[0.08em]">
+          <p className="text-accent text-center text-[13px] font-semibold uppercase tracking-[0.1em]">
             By the numbers
           </p>
           <div className="mt-8 grid grid-cols-2 gap-x-6 gap-y-12 text-center sm:grid-cols-3 lg:grid-cols-6">
@@ -198,63 +304,6 @@ export default async function Home() {
         )}
       </section>
 
-      {/* Regions */}
-      <section className="mx-auto mt-4 max-w-6xl px-4 sm:px-6">
-        <div className="bg-surface rounded-[var(--radius-card)] p-7 shadow-[var(--shadow-float)] sm:p-9">
-          <p className="text-accent text-[13px] font-semibold">Regions</p>
-          <h2 className="headline mt-2 text-[30px]">One sea at a time.</h2>
-          <div className="mt-6 flex gap-3 overflow-x-auto pb-1">
-            {(Object.keys(REGIONS) as RegionId[]).map((id) => (
-              <Link
-                key={id}
-                href={`/map?view=${id}`}
-                className="relative h-28 w-48 shrink-0 overflow-hidden rounded-2xl p-4 text-white transition-transform duration-500 hover:scale-[1.03]"
-                style={{
-                  background: `linear-gradient(135deg, ${REGIONS[id].tint[0]}, ${REGIONS[id].tint[1]})`,
-                }}
-              >
-                <span className="absolute bottom-3 left-4 right-4 text-[15px] font-semibold leading-tight">
-                  {REGIONS[id].name}
-                </span>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Capabilities */}
-      <section className="mx-auto mt-24 max-w-6xl px-4 sm:px-6">
-        <h2 className="headline mx-auto max-w-[20ch] text-center text-4xl sm:text-5xl">
-          Three ways to understand the sea.
-        </h2>
-        <div className="mt-14 grid gap-4 md:grid-cols-3">
-          <Tile
-            href="/map"
-            eyebrow="Ocean map"
-            title="See where it all overlaps."
-            body="Protected areas, species, fishing, waste and maritime incidents on one map, with the hotspots where pressure meets protection."
-            cta="Open the map"
-            art={<ArtMap />}
-          />
-          <Tile
-            href="/chat"
-            eyebrow="Ask Nereus"
-            title="Ask. Then check the evidence."
-            body="Plain-language answers grounded in the data, with a source, a status and a confidence for every claim."
-            cta="Ask a question"
-            art={<ArtChat />}
-          />
-          <Tile
-            href="/methodology"
-            eyebrow="Agents, reviewed"
-            title="A research team on call."
-            body="Four agents discover, analyse, connect and explain new reports. Nothing is published until it is corroborated or approved."
-            cta="How it works"
-            art={<ArtAgents />}
-          />
-        </div>
-      </section>
-
       {/* Provenance */}
       <section className="bg-surface border-line mt-24 border-y">
         <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:grid-cols-[1fr_1.2fr] sm:px-6">
@@ -288,29 +337,46 @@ export default async function Home() {
   );
 }
 
-function Tile(props: {
+function EntryTile(props: {
   href: string;
   eyebrow: string;
   title: string;
   body: string;
   cta: string;
-  art: React.ReactNode;
+  background: string;
 }) {
   return (
     <Link
       href={props.href}
-      className="bg-surface group flex flex-col overflow-hidden rounded-[var(--radius-card)] shadow-[var(--shadow-float)] transition-transform duration-500 ease-[cubic-bezier(.28,.11,.32,1)] hover:scale-[1.015]"
+      className="group flex min-h-[260px] flex-col rounded-[var(--radius-card)] p-8 text-white shadow-[var(--shadow-float)] transition-transform duration-500 ease-[cubic-bezier(.28,.11,.32,1)] hover:scale-[1.015]"
+      style={{ background: props.background }}
     >
-      <div className="p-8 pb-0">
-        <p className="text-accent text-[13px] font-semibold">{props.eyebrow}</p>
-        <h3 className="headline mt-2 text-[26px]">{props.title}</h3>
-        <p className="text-muted mt-3 text-[15px] leading-relaxed">{props.body}</p>
-        <span className="text-accent mt-4 inline-block text-[15px] font-medium">
-          {props.cta}{" "}
-          <span className="inline-block transition-transform group-hover:translate-x-0.5">›</span>
+      <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-white/75">
+        {props.eyebrow}
+      </p>
+      <h3 className="headline mt-3 text-[28px]">{props.title}</h3>
+      <p className="mt-3 text-[15px] leading-relaxed text-white/85">{props.body}</p>
+      <span className="mt-auto inline-flex w-fit items-center gap-1 rounded-full bg-white/20 px-5 py-2.5 pt-2.5 text-[15px] font-medium backdrop-blur transition-colors group-hover:bg-white/30">
+        {props.cta}
+        <span aria-hidden className="transition-transform group-hover:translate-x-0.5">
+          ›
         </span>
-      </div>
-      <div className="mt-6 flex flex-1 items-end justify-center px-6">{props.art}</div>
+      </span>
+    </Link>
+  );
+}
+
+function FilterChip({ href, label, active }: { href: string; label: string; active: boolean }) {
+  return (
+    <Link
+      href={href}
+      scroll={false}
+      aria-current={active ? "page" : undefined}
+      className={`rounded-full px-4 py-2 text-[14px] font-medium transition-colors ${
+        active ? "bg-ink text-canvas" : "bg-fill text-ink hover:bg-fill/70"
+      }`}
+    >
+      {label}
     </Link>
   );
 }

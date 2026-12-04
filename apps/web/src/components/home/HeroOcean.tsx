@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { MAP_LAYER_IDS } from "@ocean/shared";
 import { LAYERS } from "@/lib/map/layers";
 
@@ -16,9 +17,25 @@ const MARKERS: [x: number, y: number, layer: (typeof MAP_LAYER_IDS)[number], del
 
 const rgb = ([r, g, b]: [number, number, number]) => `rgb(${r} ${g} ${b})`;
 
-export function HeroOcean() {
+export function HeroOcean({
+  className = "aspect-[16/9] sm:aspect-[16/7]",
+  legend = true,
+  mobileMarkers = true,
+  children,
+}: {
+  /** Sizing classes (aspect ratio or height). */
+  className?: string;
+  /** Show the layer legend in the corner. */
+  legend?: boolean;
+  /** Show the pulsing markers on small screens (hide them when text sits on top). */
+  mobileMarkers?: boolean;
+  /** Overlay content, e.g. a page title. */
+  children?: ReactNode;
+}) {
   return (
-    <div className="relative aspect-[16/9] w-full overflow-hidden rounded-[28px] shadow-[var(--shadow-float)] sm:aspect-[16/7]">
+    <div
+      className={`relative w-full overflow-hidden rounded-[28px] shadow-[var(--shadow-float)] ${className}`}
+    >
       <div className="absolute inset-0 bg-[radial-gradient(120%_90%_at_50%_0%,#5ac8fa_0%,#0a84ff_38%,#06336b_78%,#021a3a_100%)]" />
       <svg
         viewBox="0 0 1600 700"
@@ -56,7 +73,12 @@ export function HeroOcean() {
         />
       </svg>
       {MARKERS.map(([x, y, layer, delay], i) => (
-        <span key={i} aria-hidden className="absolute" style={{ left: `${x}%`, top: `${y}%` }}>
+        <span
+          key={i}
+          aria-hidden
+          className={`absolute ${mobileMarkers ? "" : "hidden sm:block"}`}
+          style={{ left: `${x}%`, top: `${y}%` }}
+        >
           <span
             className="animate-marker-pulse absolute -left-6 -top-6 h-12 w-12 rounded-full"
             style={{ background: rgb(LAYERS[layer].color), animationDelay: `${delay}s` }}
@@ -67,20 +89,23 @@ export function HeroOcean() {
           />
         </span>
       ))}
-      <div className="material absolute bottom-5 left-5 hidden rounded-2xl px-4 py-3 text-[12px] sm:block">
-        <ul className="flex max-w-[34rem] flex-wrap gap-x-4 gap-y-1.5" aria-label="Map layers">
-          {MAP_LAYER_IDS.map((id) => (
-            <li key={id} className="text-ink flex items-center gap-1.5">
-              <span
-                aria-hidden
-                className="h-2 w-2 rounded-full"
-                style={{ background: rgb(LAYERS[id].color) }}
-              />
-              {LAYERS[id].label}
-            </li>
-          ))}
-        </ul>
-      </div>
+      {legend && (
+        <div className="material absolute bottom-5 left-5 hidden rounded-2xl px-4 py-3 text-[12px] sm:block">
+          <ul className="flex max-w-[34rem] flex-wrap gap-x-4 gap-y-1.5" aria-label="Map layers">
+            {MAP_LAYER_IDS.map((id) => (
+              <li key={id} className="text-ink flex items-center gap-1.5">
+                <span
+                  aria-hidden
+                  className="h-2 w-2 rounded-full"
+                  style={{ background: rgb(LAYERS[id].color) }}
+                />
+                {LAYERS[id].label}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {children}
     </div>
   );
 }

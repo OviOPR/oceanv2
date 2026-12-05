@@ -8,6 +8,7 @@
 // Ctrl+C stops the web app and the tunnel; the database keeps running
 // (`pnpm db:stop` to stop it).
 import { execFileSync, spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { Resolver } from "node:dns/promises";
 import { existsSync } from "node:fs";
 import { createServer } from "node:net";
@@ -112,12 +113,33 @@ if (skipBuild && existsSync(resolve(webDir, ".next/BUILD_ID"))) {
 if (!(await portFree(port))) {
   fail(`Port ${port} is in use (an old dev server?). Stop it, or run with PORT=3002 pnpm demo.`);
 }
-say(`Starting the web app on port ${port}…`);
+// The agents service backs the analysts' Sync button. A fresh random token per
+// demo links the two processes; it is never written to disk.
+const agentsPort = Number(process.env.AGENTS_PORT ?? 8787);
+const internalToken = randomBytes(32).toString("hex");
 const children = [];
+if (await portFree(agentsPort)) {
+  say(`Starting the agents service on port ${agentsPort} (Sync button)…`);
+  children.push(
+    spawn(pnpm[0], [...pnpm.slice(1), "--filter", "@ocean/agents", "start"], {
+      cwd: root,
+      stdio: "inherit",
+      env: { ...process.env, AGENTS_PORT: String(agentsPort), INTERNAL_API_TOKEN: internalToken },
+    }),
+  );
+} else {
+  console.warn(`⚠ Port ${agentsPort} is in use: the Sync button will not work in this demo.`);
+}
+say(`Starting the web app on port ${port}…`);
 const web = spawn(pnpm[0], [...pnpm.slice(1), "exec", "next", "start", "-p", String(port)], {
   cwd: webDir,
   stdio: "inherit",
-  env: { ...process.env, NODE_ENV: "production" },
+  env: {
+    ...process.env,
+    NODE_ENV: "production",
+    AGENTS_URL: `http://localhost:${agentsPort}`,
+    INTERNAL_API_TOKEN: internalToken,
+  },
 });
 children.push(web);
 web.on("exit", (code) => {
@@ -126,7 +148,9 @@ web.on("exit", (code) => {
 
 const stop = () => {
   for (const c of children) c.kill("SIGTERM");
-  console.log("\nStopped the web app and tunnel. The database is still running (pnpm db:stop).");
+  console.log(
+    "\nStopped the web app, agents service and tunnel. The database is still running (pnpm db:stop).",
+  );
   process.exit(0);
 };
 process.on("SIGINT", stop);

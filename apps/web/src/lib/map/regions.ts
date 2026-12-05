@@ -3,12 +3,12 @@ export const REGIONS = {
   black_sea: {
     name: "Black Sea",
     view: { center: [34.5, 43.3] as [number, number], zoom: 5.4 },
-    tint: ["#0b4f6c", "#1b9aaa"] as const,
+    tint: ["#0b3d91", "#2f9be0"] as const,
   },
   mediterranean: {
     name: "Mediterranean Sea",
     view: { center: [17.5, 37.5] as [number, number], zoom: 4.6 },
-    tint: ["#0a84ff", "#30b0c7"] as const,
+    tint: ["#3ba7f2", "#4cc9b7"] as const,
   },
 } as const;
 

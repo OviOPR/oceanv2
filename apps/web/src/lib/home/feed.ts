@@ -94,6 +94,23 @@ export function clip(text: string | null, max = 180): string | null {
   return `${cut.slice(0, Math.max(cut.lastIndexOf(" "), max - 20)).replace(/[,;:.\s]+$/, "")}…`;
 }
 
+/**
+ * Geocoder addresses are long ("Approach to the Port of Odesa, Слобідка-Балтівка,
+ * Peresypskyi Raion, …, 65042, Ukraine"): keep the place and the country.
+ */
+export function shortPlace(text: string | null): string | null {
+  if (!text) return null;
+  const parts = text
+    .split(",")
+    .map((p) => p.trim())
+    .filter((p) => p && !/^\d[\d\s-]*$/.test(p));
+  if (parts.length <= 2) return parts.join(", ") || null;
+  return `${parts[0]}, ${parts[parts.length - 1]}`;
+}
+
+/** Fixture rows used to test the agents are labelled TEST DATA; the public feed skips them. */
+export const isTestData = (sourceName: string) => /test data|fixture/i.test(sourceName);
+
 type Base = z.infer<z.ZodObject<typeof provenance>>;
 
 function base(kind: FeedKind, r: Base, title: string, date: string | null, sourceCount = 1) {
@@ -102,7 +119,7 @@ function base(kind: FeedKind, r: Base, title: string, date: string | null, sourc
     kind,
     title,
     summary: clip(r.explanation ?? r.description),
-    location: r.location_text,
+    location: shortPlace(r.location_text),
     date: date ?? r.retrieved_at,
     status: r.status,
     unverified: r.status === "unverified",
@@ -116,7 +133,7 @@ function base(kind: FeedKind, r: Base, title: string, date: string | null, sourc
 /** Parse raw rows per table into feed items; drops rows that fail validation or were rejected. */
 export function toFeedItems(rows: Partial<Record<FeedKind, unknown[]>>): FeedItem[] {
   const items: FeedItem[] = [];
-  const keep = (r: Base) => r.review_status !== "rejected";
+  const keep = (r: Base) => r.review_status !== "rejected" && !isTestData(r.source_name);
 
   for (const raw of rows.waste ?? []) {
     const p = wasteRowSchema.safeParse(raw);

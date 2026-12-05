@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { NereusLogo } from "@/components/brand/NereusMark";
+import { SyncStatus } from "@/components/sync/SyncStatus";
 import { getSession } from "@/lib/auth/session";
+import { getSyncStatus, updatedAgo } from "@/lib/sync/status";
 
 const NAV = [
   { href: "/map", label: "Map" },
@@ -9,7 +11,7 @@ const NAV = [
 ];
 
 export async function SiteHeader() {
-  const session = await getSession();
+  const [session, sync] = await Promise.all([getSession(), getSyncStatus()]);
 
   return (
     <header className="material border-line sticky top-0 z-40 border-b">
@@ -31,6 +33,13 @@ export async function SiteHeader() {
           </div>
         </div>
         <div className="flex items-center gap-4">
+          {sync && (
+            <SyncStatus
+              updated={sync.last_sync ? updatedAgo(sync.last_sync) : null}
+              running={sync.running}
+              canSync={session?.role === "analyst"}
+            />
+          )}
           <div className="flex items-center gap-4 sm:hidden">
             <Link href="/map" className="text-ink/80">
               Map
@@ -41,11 +50,6 @@ export async function SiteHeader() {
           </div>
           {session ? (
             <>
-              {session.role === "analyst" && (
-                <Link href="/admin/agents" className="text-accent hidden sm:inline">
-                  Review
-                </Link>
-              )}
               <Link
                 href="/account"
                 className="bg-fill text-ink rounded-full px-3 py-1 transition-opacity hover:opacity-80"

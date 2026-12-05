@@ -120,7 +120,7 @@ export default async function Home({
       {/* Banner: title set on the sea, like a front page masthead. */}
       <section className="animate-rise mx-auto max-w-6xl px-4 pt-6 sm:px-6 sm:pt-8">
         <HeroOcean className="h-[260px] sm:h-[360px]" legend={false} mobileMarkers={false}>
-          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/45 to-transparent p-6 pt-24 text-white sm:p-10 sm:pt-32">
+          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0b3d91]/60 to-transparent p-6 pt-24 text-white sm:p-10 sm:pt-32">
             <p className="text-[13px] font-semibold uppercase tracking-[0.1em] text-white/80">
               Nereus · Black Sea &amp; Mediterranean
             </p>
@@ -148,7 +148,7 @@ export default async function Home({
             title="Ask the data."
             body="Plain-language answers with a source, a status and a confidence for every claim."
             cta="Ask a question"
-            background="linear-gradient(135deg, #1d3557, #0a84ff)"
+            background="linear-gradient(135deg, #0b3d91, #3ba7f2)"
           />
           {(Object.keys(REGIONS) as RegionId[]).map((id) => (
             <EntryTile

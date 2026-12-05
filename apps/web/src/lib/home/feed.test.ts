@@ -92,3 +92,22 @@ describe("home feed", () => {
     expect(isFeedKind(undefined)).toBe(false);
   });
 });
+
+describe("shortPlace and isTestData", () => {
+  it("keeps the place and the country, dropping postcodes and districts", async () => {
+    const { shortPlace } = await import("./feed");
+    expect(
+      shortPlace(
+        "Approach to the Port of Odesa, Слобідка-Балтівка, Peresypskyi Raion, Odesa, 65042, Ukraine",
+      ),
+    ).toBe("Approach to the Port of Odesa, Ukraine");
+    expect(shortPlace("Black Sea")).toBe("Black Sea");
+    expect(shortPlace(null)).toBeNull();
+  });
+
+  it("recognises agent test fixtures", async () => {
+    const { isTestData } = await import("./feed");
+    expect(isTestData("Fixture feed (TEST DATA - not a real report)")).toBe(true);
+    expect(isTestData("reuters.com via Wikipedia (CC BY-SA 4.0)")).toBe(false);
+  });
+});

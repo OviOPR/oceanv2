@@ -6,6 +6,7 @@ import { connect } from "./ingest/db";
 import { functions, inngest } from "./inngest/functions";
 import { initMonitoring } from "./monitoring";
 import { handleEmbed } from "./server/internal";
+import { handleSync } from "./server/sync";
 
 initMonitoring();
 const port = Number(process.env.PORT ?? process.env.AGENTS_PORT ?? 8787);
@@ -41,6 +42,10 @@ const server = createServer((req, res) => {
     void handleEmbed(req, res);
     return;
   }
+  if (path === "/internal/sync") {
+    void handleSync(req, res);
+    return;
+  }
   if (path?.startsWith("/api/inngest")) {
     void inngestHandler(req, res);
     return;
@@ -50,6 +55,6 @@ const server = createServer((req, res) => {
 
 server.listen(port, () => {
   console.log(
-    `[agents] listening on :${port} (health: /health, inngest: /api/inngest, internal: /internal/embed)`,
+    `[agents] listening on :${port} (health: /health, inngest: /api/inngest, internal: /internal/embed, /internal/sync)`,
   );
 });

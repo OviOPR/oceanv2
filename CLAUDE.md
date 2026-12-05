@@ -47,7 +47,7 @@ Every data object carries `source_url`, `source_name`, `retrieved_at`, `confiden
 ## Design
 
 - Product name **Nereus**; logo in `apps/web/src/components/brand/NereusMark.tsx` (favicon `app/icon.svg`).
-- Apple-inspired, light/dark via the system setting. Use the semantic Tailwind tokens from `globals.css` (`canvas`, `surface`, `fill`, `ink`, `muted`, `accent`, `line`), plus the `material` (translucent panel) and `headline` utilities. Don't hard-code light- or dark-only colours; use tinted capsules (`bg-x-500/15 text-x-700 dark:text-x-300`).
+- Apple-inspired and simple. Always light since 2026-12-05 (owner's decision: no black), in the "Ocean Breeze" palette: deep blue `#0B3D91` (accent), sky `#3BA7F2`, mint `#7FE7D6`, mist `#E8F6FF` (tokens `sky`, `mint`, `mist`). Use the semantic Tailwind tokens from `globals.css` (`canvas`, `surface`, `fill`, `ink`, `muted`, `accent`, `line`), plus the `material` (translucent panel) and `headline` utilities. `dark:` variants are disabled; use tinted capsules (`bg-x-500/15 text-x-700`).
 - Data layers keep the Okabe–Ito palette (colour-blind safe).
 
 ## Conventions
@@ -61,6 +61,7 @@ Every data object carries `source_url`, `source_name`, `retrieved_at`, `confiden
 - Node 26 LTS everywhere (`.nvmrc`, CI, Docker, Vercel). Node 25+ no longer bundles corepack: install it once with `npm install -g corepack` (or prefix commands with `npx corepack pnpm …`).
 - Sentry 11: privacy settings live in `SENTRY_DATA_COLLECTION` (`@ocean/shared`); don't reintroduce `sendDefaultPii`.
 - Deployment: see `docs/DEPLOY.md`. Cloud runs Node 26. In production the web app gets query embeddings from the agents service (`EMBEDDINGS_URL` + `INTERNAL_API_TOKEN`); the model never ships to Vercel.
+- Paid news agents (waste, conflict) don't run on a schedule: analysts start them with the Sync button in the header (`lib/sync`, agents `POST /internal/sync`); everyone sees "Updated … ago" from `agent_sync_status()`. Run history: `/admin/agents`.
 - Assistant: model `claude-opus-5-5` in `apps/web/src/lib/chat/run-chat.ts`; tools in `lib/chat/tools.ts` run with the caller's RLS-scoped Supabase client — never the service role. Evals cost money: run `pnpm --filter @ocean/web evals` only when asked.
 
 ## Workflow

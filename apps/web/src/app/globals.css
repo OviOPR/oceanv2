@@ -1,11 +1,15 @@
 @import "tailwindcss";
 
 /*
- * Nereus design system: clean, Apple-inspired (system font, translucent
- * materials, generous spacing, rounded shapes). Light and dark follow the
- * visitor's system setting. Semantic tokens only; components never hard-code
- * light/dark colours.
+ * Nereus design system: clean and Apple-inspired (system font, translucent
+ * materials, generous spacing, rounded shapes), always light, in the "Ocean
+ * Breeze" palette: deep blue #0B3D91, sky #3BA7F2, mint #7FE7D6, mist #E8F6FF.
+ * Semantic tokens only. Data layers keep the Okabe-Ito palette.
  */
+
+/* Always light (owner's decision, 2026-12-05): `dark:` classes never apply. */
+@custom-variant dark (&:where(.nereus-dark, .nereus-dark *));
+
 @theme {
   --font-sans:
     -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable", "Segoe UI", Roboto,
@@ -22,36 +26,26 @@
   --color-accent: var(--nereus-accent);
   --color-accent-ink: var(--nereus-accent-ink);
   --color-line: var(--nereus-line);
+  /* Ocean Breeze secondary colours, for highlights and tinted sections. */
+  --color-sky: #3ba7f2;
+  --color-mint: #7fe7d6;
+  --color-mist: #e8f6ff;
 
   --radius-card: 1.25rem;
-  --shadow-float: 0 1px 2px rgb(0 0 0 / 0.04), 0 8px 24px rgb(0 0 0 / 0.08);
+  --shadow-float: 0 1px 2px rgb(11 61 145 / 0.05), 0 10px 30px rgb(11 61 145 / 0.1);
 }
 
 :root {
-  color-scheme: light dark;
-  --nereus-canvas: #f5f5f7;
+  color-scheme: light;
+  --nereus-canvas: #f7fbff;
   --nereus-surface: #ffffff;
-  --nereus-fill: rgb(118 118 128 / 0.12);
-  --nereus-ink: #1d1d1f;
-  --nereus-muted: #6e6e73;
-  --nereus-accent: #0071e3;
+  --nereus-fill: rgb(11 61 145 / 0.07);
+  --nereus-ink: #0f2545;
+  --nereus-muted: #5b6b82;
+  --nereus-accent: #0b3d91;
   --nereus-accent-ink: #ffffff;
-  --nereus-line: rgb(0 0 0 / 0.1);
-  --nereus-material: rgb(255 255 255 / 0.72);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --nereus-canvas: #000000;
-    --nereus-surface: #1c1c1e;
-    --nereus-fill: rgb(118 118 128 / 0.24);
-    --nereus-ink: #f5f5f7;
-    --nereus-muted: #98989d;
-    --nereus-accent: #0a84ff;
-    --nereus-accent-ink: #ffffff;
-    --nereus-line: rgb(255 255 255 / 0.12);
-    --nereus-material: rgb(30 30 32 / 0.72);
-  }
+  --nereus-line: rgb(11 61 145 / 0.1);
+  --nereus-material: rgb(255 255 255 / 0.78);
 }
 
 html {

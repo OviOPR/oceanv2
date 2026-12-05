@@ -31,8 +31,8 @@ const BASEMAP = {
   light: "https://tiles.openfreemap.org/styles/positron",
   dark: "https://tiles.openfreemap.org/styles/dark",
 };
-const prefersDark = () =>
-  typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches;
+// Nereus is always light (owner's decision, 2026-12-05); the dark basemap is unused.
+const prefersDark = () => false;
 // MapLibre 6 worker, served from /public (copied by scripts/copy-maplibre-worker.mjs).
 maplibregl.setWorkerUrl("/maplibre/maplibre-gl-worker.mjs");
 const INITIAL_VIEW = { center: [24, 39] as [number, number], zoom: 4 };
@@ -146,7 +146,7 @@ export default function MapExplorer() {
   // Timeline: show conflict incidents on or before this day (null = all).
   const [timelineDay, setTimelineDay] = useState<string | null>(null);
   const [mapError, setMapError] = useState<string | null>(null);
-  const [dark, setDark] = useState(prefersDark);
+  const [dark] = useState(prefersDark);
   // Assistant side panel: kept mounted while closed so the conversation survives.
   const [chatOpen, setChatOpen] = useState(false);
   const [chatDraft, setChatDraft] = useState<{ text: string; key: number }>();
@@ -199,7 +199,7 @@ export default function MapExplorer() {
     map.on("moveend", update);
     // Ocean-first look: tint the basemap's water (light blue by day, navy at night).
     map.on("style.load", () => {
-      const water = prefersDark() ? "#0b1d33" : "#cfe5f7";
+      const water = prefersDark() ? "#0b1d33" : "#d6eefe";
       for (const layer of map.getStyle().layers ?? []) {
         if (layer.type === "fill" && /water|ocean|sea/i.test(layer.id)) {
           map.setPaintProperty(layer.id, "fill-color", water);
@@ -216,17 +216,6 @@ export default function MapExplorer() {
       mapRef.current = null;
       overlayRef.current = null;
     };
-  }, []);
-
-  // Follow system light/dark changes: swap the basemap; data layers stay on top.
-  useEffect(() => {
-    const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    const onChange = () => {
-      setDark(mq.matches);
-      mapRef.current?.setStyle(mq.matches ? BASEMAP.dark : BASEMAP.light);
-    };
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
   }, []);
 
   // Fetch every visible layer for the current view.

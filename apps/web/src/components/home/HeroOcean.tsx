@@ -36,7 +36,7 @@ export function HeroOcean({
     <div
       className={`relative w-full overflow-hidden rounded-[28px] shadow-[var(--shadow-float)] ${className}`}
     >
-      <div className="absolute inset-0 bg-[radial-gradient(120%_90%_at_50%_0%,#5ac8fa_0%,#0a84ff_38%,#06336b_78%,#021a3a_100%)]" />
+      <div className="absolute inset-0 bg-[radial-gradient(120%_90%_at_50%_0%,#7fe7d6_0%,#3ba7f2_40%,#1f6fd1_75%,#0b3d91_100%)]" />
       <svg
         viewBox="0 0 1600 700"
         preserveAspectRatio="xMidYMid slice"

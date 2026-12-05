@@ -67,6 +67,8 @@ export const FEED_COLUMNS: Record<FeedKind, string> = {
 export interface FeedItem {
   key: string;
   kind: FeedKind;
+  /** Incident, waste or pressure type as stored (snake_case), for the card icon. */
+  type: string;
   title: string;
   summary: string | null;
   location: string | null;
@@ -113,10 +115,18 @@ export const isTestData = (sourceName: string) => /test data|fixture/i.test(sour
 
 type Base = z.infer<z.ZodObject<typeof provenance>>;
 
-function base(kind: FeedKind, r: Base, title: string, date: string | null, sourceCount = 1) {
+function base(
+  kind: FeedKind,
+  type: string,
+  r: Base,
+  title: string,
+  date: string | null,
+  sourceCount = 1,
+) {
   return {
     key: `${kind}-${r.id}`,
     kind,
+    type,
     title,
     summary: clip(r.explanation ?? r.description),
     location: shortPlace(r.location_text),
@@ -142,6 +152,7 @@ export function toFeedItems(rows: Partial<Record<FeedKind, unknown[]>>): FeedIte
     items.push(
       base(
         "waste",
+        r.waste_type,
         r,
         `${words(r.waste_type)} waste`,
         r.last_observed ?? r.observed_at,
@@ -157,6 +168,7 @@ export function toFeedItems(rows: Partial<Record<FeedKind, unknown[]>>): FeedIte
     items.push(
       base(
         "conflict",
+        r.incident_type,
         r,
         r.vessel_name ? `${what}: ${r.vessel_name}` : what,
         r.occurred_at,
@@ -168,7 +180,9 @@ export function toFeedItems(rows: Partial<Record<FeedKind, unknown[]>>): FeedIte
     const p = pressureRowSchema.safeParse(raw);
     if (!p.success || !keep(p.data)) continue;
     const r = p.data;
-    items.push(base("pressure", r, `${words(r.type)} (${r.severity} severity)`, r.occurred_at));
+    items.push(
+      base("pressure", r.type, r, `${words(r.type)} (${r.severity} severity)`, r.occurred_at),
+    );
   }
 
   return items.sort((a, b) => b.date.localeCompare(a.date) || a.key.localeCompare(b.key));
@@ -184,3 +198,16 @@ export const formatFeedDate = (iso: string) =>
     year: "numeric",
     timeZone: "UTC",
   });
+
+/**
+ * The lead story and the rest: the newest verified report leads when there is
+ * one, otherwise the newest report. Order of the rest is kept.
+ */
+export function splitFeatured(items: FeedItem[]): { featured: FeedItem | null; rest: FeedItem[] } {
+  const i = Math.max(
+    0,
+    items.findIndex((x) => !x.unverified),
+  );
+  const featured = items[i] ?? null;
+  return { featured, rest: items.filter((_, j) => j !== i) };
+}

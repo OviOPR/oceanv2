@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { z } from "zod";
-import { HeroOcean } from "@/components/home/HeroOcean";
+import type { MapLayerId } from "@ocean/shared";
+import { HomeMapLoader } from "@/components/home/HomeMapLoader";
+import { Icon, type IconName } from "@/components/home/icons";
 import { ReportCard } from "@/components/home/ReportCard";
 import { askHref, EXAMPLE_QUESTIONS } from "@/lib/chat/examples";
 import {
@@ -8,11 +10,14 @@ import {
   FEED_KIND_LABEL,
   FEED_KINDS,
   isFeedKind,
+  splitFeatured,
   toFeedItems,
   type FeedItem,
   type FeedKind,
 } from "@/lib/home/feed";
+import { LAYERS } from "@/lib/map/layers";
 import { REGIONS, type RegionId } from "@/lib/map/regions";
+import { getSyncStatus, updatedAgo } from "@/lib/sync/status";
 import { createClient } from "@/lib/supabase/server";
 
 const statsSchema = z.object({
@@ -45,29 +50,31 @@ async function loadStats(): Promise<Stats | null> {
 const STATUSES = [
   {
     label: "Confirmed",
-    tone: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
+    tone: "bg-emerald-500/15 text-emerald-700",
     text: "Official datasets, or approved by an analyst.",
   },
   {
     label: "Corroborated",
-    tone: "bg-sky-500/15 text-sky-700 dark:text-sky-300",
+    tone: "bg-sky-500/15 text-sky-700",
     text: "Two or more independent sources agree.",
   },
   {
     label: "Unverified",
-    tone: "bg-amber-500/15 text-amber-700 dark:text-amber-300",
+    tone: "bg-amber-500/15 text-amber-700",
     text: "Shown faded and labelled as possible noise. Not counted.",
   },
 ];
 
 const fmt = (n: number) => n.toLocaleString("en");
+const rgb = (id: MapLayerId, a = 1) => `rgb(${LAYERS[id].color.join(" ")} / ${a})`;
 
 const FEED_TABLE: Record<FeedKind, string> = {
   waste: "waste_hotspots",
   conflict: "conflict_incidents",
   pressure: "pressure_events",
 };
-const FEED_SIZE = 9;
+/** One lead story and six cards. */
+const FEED_SIZE = 7;
 
 /** Newest agent-written reports the visitor may see (RLS applies). Null if the database is unavailable. */
 async function loadFeed(kinds: readonly FeedKind[]): Promise<FeedItem[] | null> {
@@ -83,18 +90,33 @@ async function loadFeed(kinds: readonly FeedKind[]): Promise<FeedItem[] | null> 
         .limit(FEED_SIZE),
     ),
   );
+  // The newest verified report per table too, so the lead story can be a verified one.
+  const verified = await Promise.all(
+    kinds.map((k) =>
+      supabase
+        .from(FEED_TABLE[k])
+        .select(FEED_COLUMNS[k])
+        .not("agent_run_id", "is", null)
+        .neq("status", "unverified")
+        .order("created_at", { ascending: false })
+        .limit(1),
+    ),
+  );
   if (results.every((r) => r.error)) return null;
   const rows: Partial<Record<FeedKind, unknown[]>> = {};
   kinds.forEach((k, i) => {
     rows[k] = results[i]!.data ?? [];
   });
-  return toFeedItems(rows).slice(0, FEED_SIZE);
+  const items = toFeedItems(rows).slice(0, FEED_SIZE);
+  const lead = toFeedItems(
+    Object.fromEntries(kinds.map((k, i) => [k, verified[i]!.data ?? []])),
+  )[0];
+  if (!lead || items.some((x) => x.key === lead.key)) return items;
+  return [lead, ...items.slice(0, FEED_SIZE - 1)];
 }
 
-const SEA_COPY: Record<RegionId, string> = {
-  black_sea: "Protected areas, species, fishing effort and incidents around a semi-enclosed sea.",
-  mediterranean: "From the Alborán Sea to the Levant: pressures, protection and reported waste.",
-};
+/** Layers drawn in the home map preview, for its legend. */
+const PREVIEW_LEGEND: MapLayerId[] = ["protected_areas", "species", "waste", "conflict"];
 
 export default async function Home({
   searchParams,
@@ -103,81 +125,179 @@ export default async function Home({
 }) {
   const { kind } = await searchParams;
   const active = isFeedKind(kind) ? kind : null;
-  const [stats, feed] = await Promise.all([loadStats(), loadFeed(active ? [active] : FEED_KINDS)]);
-  const numbers = stats
+  const [stats, feed, sync] = await Promise.all([
+    loadStats(),
+    loadFeed(active ? [active] : FEED_KINDS),
+    getSyncStatus(),
+  ]);
+  const { featured, rest } = splitFeatured(feed ?? []);
+
+  const glance = [
+    { n: fmt(Object.keys(REGIONS).length), l: "seas covered" },
+    ...(stats ? [{ n: fmt(stats.distinct_species), l: "species recorded" }] : []),
+    {
+      n: sync?.last_sync ? updatedAgo(sync.last_sync) : "—",
+      l: "news agents last updated",
+    },
+  ];
+
+  const facts: {
+    icon: IconName;
+    layer: MapLayerId | null;
+    n: number;
+    label: string;
+    context: string;
+    href: string;
+    cta: string;
+  }[] = stats
     ? [
-        { n: stats.protected_areas, l: "marine protected areas" },
-        { n: stats.species_observations, l: "species observations" },
-        { n: stats.distinct_species, l: "species recorded" },
-        { n: stats.datasets, l: "source datasets" },
-        { n: Object.keys(REGIONS).length, l: "seas covered" },
-        { n: stats.conflict_incidents, l: "verified maritime incidents" },
+        {
+          icon: "shield",
+          layer: "protected_areas",
+          n: stats.protected_areas,
+          label: "marine protected areas",
+          context: "Designated by the countries around both seas, from the WDPA.",
+          href: "/map",
+          cta: "See them on the map",
+        },
+        {
+          icon: "fish",
+          layer: "species",
+          n: stats.species_observations,
+          label: "species observations",
+          context: `${fmt(stats.distinct_species)} species recorded by surveys since 2015 (OBIS).`,
+          href: "/map",
+          cta: "Explore wildlife",
+        },
+        {
+          icon: "ship",
+          layer: "conflict",
+          n: stats.conflict_incidents,
+          label:
+            stats.conflict_incidents === 1
+              ? "verified maritime incident"
+              : "verified maritime incidents",
+          context: "Strikes, mines and seizures confirmed or backed by two independent sources.",
+          href: "/map?view=black_sea",
+          cta: "Open the Black Sea",
+        },
+        {
+          icon: "database",
+          layer: null,
+          n: stats.datasets,
+          label: "source datasets",
+          context: "Every number on this page links back to the publisher it came from.",
+          href: "/sources",
+          cta: "See the sources",
+        },
       ]
-    : null;
+    : [];
 
   return (
     <main className="overflow-hidden">
-      {/* Banner: title set on the sea, like a front page masthead. */}
-      <section className="animate-rise mx-auto max-w-6xl px-4 pt-6 sm:px-6 sm:pt-8">
-        <HeroOcean className="h-[260px] sm:h-[360px]" legend={false} mobileMarkers={false}>
-          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0b3d91]/60 to-transparent p-6 pt-24 text-white sm:p-10 sm:pt-32">
-            <p className="text-[13px] font-semibold uppercase tracking-[0.1em] text-white/80">
-              Nereus · Black Sea &amp; Mediterranean
-            </p>
-            <h1 className="headline mt-2 text-5xl sm:text-7xl">Latest</h1>
-            <p className="mt-3 max-w-xl text-[15px] text-white/85 sm:text-[17px]">
-              Reports from our agents, the seas we map, and the numbers behind them — every item
-              with its source.
-            </p>
+      {/* Hero: what Nereus is, in one line, and where to go next. */}
+      <section className="relative">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 top-0 h-[640px] bg-[radial-gradient(60%_60%_at_50%_0%,#e8f6ff_0%,rgba(232,246,255,0)_100%)]"
+        />
+        <div className="animate-rise relative mx-auto max-w-4xl px-4 pt-16 text-center sm:px-6 sm:pt-24">
+          <p className="text-accent text-[13px] font-semibold uppercase tracking-[0.1em]">
+            Nereus · Black Sea &amp; Mediterranean
+          </p>
+          <h1 className="headline mx-auto mt-4 max-w-[14ch] text-5xl sm:text-7xl">
+            Know what&rsquo;s happening{" "}
+            <span className="bg-gradient-to-r from-[#0b3d91] to-[#3ba7f2] bg-clip-text text-transparent">
+              at sea.
+            </span>
+          </h1>
+          <p className="text-muted mx-auto mt-6 max-w-2xl text-[17px] leading-relaxed sm:text-[19px]">
+            Protected areas, wildlife, fishing and incidents at sea on one live map — and an
+            assistant that answers from the data, with a source for every claim.
+          </p>
+          <div className="mt-9 flex flex-wrap justify-center gap-3">
+            <Link
+              href="/map"
+              className="bg-accent text-accent-ink inline-flex items-center gap-2 rounded-full px-7 py-3.5 text-[16px] font-medium shadow-[0_8px_24px_rgb(11_61_145/0.25)] transition-opacity hover:opacity-90"
+            >
+              <Icon name="map" className="h-[18px] w-[18px]" />
+              Open the map
+            </Link>
+            <Link
+              href="/chat"
+              className="bg-fill text-ink hover:bg-fill/70 inline-flex items-center gap-2 rounded-full px-7 py-3.5 text-[16px] font-medium transition-colors"
+            >
+              <Icon name="chat" className="h-[18px] w-[18px]" />
+              Ask Nereus
+            </Link>
           </div>
-        </HeroOcean>
-      </section>
+        </div>
 
-      {/* Entry points */}
-      <section className="mx-auto mt-20 max-w-6xl px-4 sm:px-6">
-        <p className="text-accent text-center text-[13px] font-semibold uppercase tracking-[0.1em]">
-          Start here
-        </p>
-        <h2 className="headline mx-auto mt-3 max-w-[22ch] text-center text-4xl sm:text-5xl">
-          What&rsquo;s happening at sea.
-        </h2>
-        <div className="mt-12 grid gap-4 md:grid-cols-3">
-          <EntryTile
-            href="/chat"
-            eyebrow="Ask Nereus"
-            title="Ask the data."
-            body="Plain-language answers with a source, a status and a confidence for every claim."
-            cta="Ask a question"
-            background="linear-gradient(135deg, #0b3d91, #3ba7f2)"
-          />
-          {(Object.keys(REGIONS) as RegionId[]).map((id) => (
-            <EntryTile
-              key={id}
-              href={`/map?view=${id}`}
-              eyebrow="Ocean map"
-              title={REGIONS[id].name}
-              body={SEA_COPY[id]}
-              cta="Open the map"
-              background={`linear-gradient(135deg, ${REGIONS[id].tint[0]}, ${REGIONS[id].tint[1]})`}
-            />
-          ))}
+        {/* The live map: real data, still, opens /map. */}
+        <div className="animate-rise relative mx-auto mt-14 max-w-6xl px-4 [animation-delay:150ms] sm:mt-16 sm:px-6">
+          <div className="relative h-[340px] overflow-hidden rounded-[32px] bg-[#d6eefe] shadow-[var(--shadow-float)] sm:h-[520px]">
+            <HomeMapLoader />
+            <Link href="/map" aria-label="Open the full map" className="absolute inset-0 z-[1]" />
+            <nav
+              aria-label="Open a sea"
+              className="absolute left-4 top-4 z-[3] flex flex-wrap gap-2 sm:left-5 sm:top-5"
+            >
+              {(Object.keys(REGIONS) as RegionId[]).map((id) => (
+                <Link
+                  key={id}
+                  href={`/map?view=${id}`}
+                  className="material text-ink hover:text-accent rounded-full px-4 py-2 text-[13px] font-medium transition-colors"
+                >
+                  {REGIONS[id].name} ›
+                </Link>
+              ))}
+            </nav>
+            <ul
+              aria-label="Shown on the map"
+              className="material pointer-events-none absolute bottom-16 left-5 z-[3] hidden flex-col gap-1.5 rounded-2xl px-4 py-3 text-[12px] sm:flex"
+            >
+              {PREVIEW_LEGEND.map((id) => (
+                <li key={id} className="text-ink flex items-center gap-2">
+                  <span
+                    aria-hidden
+                    className="h-2.5 w-2.5 rounded-full"
+                    style={{ background: rgb(id) }}
+                  />
+                  {LAYERS[id].label}
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* At a glance, floating over the map's lower edge. */}
+          <dl className="material divide-line relative z-10 mx-auto -mt-10 grid max-w-3xl grid-cols-3 divide-x rounded-3xl py-5 shadow-[var(--shadow-float)] sm:-mt-12">
+            {glance.map((g) => (
+              <div key={g.l} className="flex flex-col-reverse px-3 text-center">
+                <dt className="text-muted mt-1 text-[12px] sm:text-[13px]">{g.l}</dt>
+                <dd className="headline whitespace-nowrap text-[20px] tabular-nums sm:text-[34px]">
+                  {g.n}
+                </dd>
+              </div>
+            ))}
+          </dl>
         </div>
       </section>
 
-      {/* Latest reports: story cards */}
-      <section id="latest" className="bg-surface/60 border-line mt-24 scroll-mt-16 border-y">
-        <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
-          <p className="text-accent text-center text-[13px] font-semibold uppercase tracking-[0.1em]">
-            From the agents
-          </p>
-          <h2 className="headline mt-3 text-center text-4xl sm:text-5xl">Latest reports.</h2>
-          <p className="text-muted mx-auto mt-4 max-w-2xl text-center text-[15px]">
-            Waste hotspots, maritime incidents and pressure events found by our agents in news and
-            public posts. Unverified reports are faded and may be noise; they are never counted.
-          </p>
-
-          <nav aria-label="Filter reports" className="mt-8 flex flex-wrap justify-center gap-2">
-            <FilterChip href="/#latest" label="All reports" active={active === null} />
+      {/* Latest reports: a lead story, then the rest. */}
+      <section id="latest" className="mx-auto mt-24 max-w-6xl scroll-mt-16 px-4 sm:mt-32 sm:px-6">
+        <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="text-accent text-[13px] font-semibold uppercase tracking-[0.1em]">
+              From the agents
+            </p>
+            <h2 className="headline mt-3 text-4xl sm:text-5xl">Latest reports.</h2>
+            <p className="text-muted mt-3 max-w-xl text-[15px]">
+              Found by our agents in news and public posts. Unverified reports are faded, may be
+              noise, and are never counted.
+            </p>
+          </div>
+          <nav aria-label="Filter reports" className="flex flex-wrap gap-2">
+            <FilterChip href="/#latest" label="All" active={active === null} />
             {FEED_KINDS.map((k) => (
               <FilterChip
                 key={k}
@@ -187,64 +307,96 @@ export default async function Home({
               />
             ))}
           </nav>
+        </div>
 
-          {feed === null ? (
-            <p className="text-muted mt-12 text-center text-[15px]">
-              Reports are unavailable right now.
-            </p>
-          ) : feed.length === 0 ? (
-            <p className="text-muted mt-12 text-center text-[15px]">
-              No agent reports here yet. When there are, they appear first as unverified.
-            </p>
-          ) : (
-            <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {feed.map((item) => (
-                <ReportCard key={item.key} item={item} />
-              ))}
+        {feed === null ? (
+          <p className="text-muted mt-12 text-center text-[15px]">
+            Reports are unavailable right now.
+          </p>
+        ) : !featured ? (
+          <p className="text-muted mt-12 text-center text-[15px]">
+            No agent reports here yet. When there are, they appear first as unverified.
+          </p>
+        ) : (
+          <>
+            <div className="mt-10">
+              <ReportCard item={featured} featured />
             </div>
-          )}
+            {rest.length > 0 && (
+              <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                {rest.map((item) => (
+                  <ReportCard key={item.key} item={item} />
+                ))}
+              </div>
+            )}
+          </>
+        )}
 
-          <div className="mt-10 flex flex-wrap justify-center gap-3">
-            <Link
-              href="/map"
-              className="bg-accent text-accent-ink rounded-full px-6 py-3 text-[15px] font-medium transition-opacity hover:opacity-90"
-            >
-              See them on the map
-            </Link>
-            <Link
-              href="/methodology"
-              className="bg-fill text-ink hover:bg-fill/70 rounded-full px-6 py-3 text-[15px] font-medium transition-colors"
-            >
-              How agents work
-            </Link>
-          </div>
+        <div className="mt-10 flex flex-wrap justify-center gap-3">
+          <Link
+            href="/map"
+            className="bg-accent text-accent-ink rounded-full px-6 py-3 text-[15px] font-medium transition-opacity hover:opacity-90"
+          >
+            See all on the map
+          </Link>
+          <Link
+            href="/methodology"
+            className="bg-fill text-ink hover:bg-fill/70 rounded-full px-6 py-3 text-[15px] font-medium transition-colors"
+          >
+            How agents work
+          </Link>
         </div>
       </section>
 
-      {/* By the numbers — live from the database */}
-      {numbers && (
-        <section className="mx-auto mt-24 max-w-6xl px-4 sm:px-6">
-          <p className="text-accent text-center text-[13px] font-semibold uppercase tracking-[0.1em]">
-            By the numbers
-          </p>
-          <div className="mt-8 grid grid-cols-2 gap-x-6 gap-y-12 text-center sm:grid-cols-3 lg:grid-cols-6">
-            {numbers.map((s) => (
-              <div key={s.l}>
-                <div className="headline text-[40px] tabular-nums sm:text-[48px]">{fmt(s.n)}</div>
-                <div className="text-muted mx-auto mt-3 max-w-[14ch] text-[14px] leading-snug">
-                  {s.l}
-                </div>
-              </div>
-            ))}
+      {/* The seas, in numbers: each count with what it means and where to see it. */}
+      {facts.length > 0 && (
+        <section className="bg-mist mt-24 sm:mt-32">
+          <div className="mx-auto max-w-6xl px-4 py-20 sm:px-6">
+            <p className="text-accent text-center text-[13px] font-semibold uppercase tracking-[0.1em]">
+              By the numbers
+            </p>
+            <h2 className="headline mt-3 text-center text-4xl sm:text-5xl">
+              The seas, in numbers.
+            </h2>
+            <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {facts.map((f) => (
+                <Link
+                  key={f.label}
+                  href={f.href}
+                  className="bg-surface group flex flex-col rounded-[var(--radius-card)] p-7 shadow-[var(--shadow-float)] transition-transform duration-500 ease-[cubic-bezier(.28,.11,.32,1)] hover:-translate-y-1"
+                >
+                  <span
+                    aria-hidden
+                    className="grid h-12 w-12 place-items-center rounded-2xl"
+                    style={
+                      f.layer
+                        ? { background: rgb(f.layer, 0.16), color: rgb(f.layer) }
+                        : { background: "rgb(11 61 145 / 0.08)", color: "#0b3d91" }
+                    }
+                  >
+                    <Icon name={f.icon} className="h-6 w-6" />
+                  </span>
+                  <span className="headline mt-6 text-[44px] tabular-nums leading-none">
+                    {fmt(f.n)}
+                  </span>
+                  <span className="mt-2 text-[15px] font-semibold">{f.label}</span>
+                  <span className="text-muted mt-2 text-[14px] leading-relaxed">{f.context}</span>
+                  <span className="text-accent mt-auto pt-5 text-[14px] font-medium">
+                    {f.cta}{" "}
+                    <span
+                      aria-hidden
+                      className="inline-block transition-transform group-hover:translate-x-0.5"
+                    >
+                      ›
+                    </span>
+                  </span>
+                </Link>
+              ))}
+            </div>
+            <p className="text-muted mt-8 text-center text-[12px]">
+              Live counts of verified records only. Unverified agent reports are never counted.
+            </p>
           </div>
-          <p className="text-muted mt-10 text-center text-[12px]">
-            Live counts of verified records only. Sources: WDPA, OBIS and the other datasets listed
-            on{" "}
-            <Link href="/sources" className="text-accent">
-              Sources
-            </Link>
-            .
-          </p>
         </section>
       )}
 
@@ -334,35 +486,6 @@ export default async function Home({
         </div>
       </section>
     </main>
-  );
-}
-
-function EntryTile(props: {
-  href: string;
-  eyebrow: string;
-  title: string;
-  body: string;
-  cta: string;
-  background: string;
-}) {
-  return (
-    <Link
-      href={props.href}
-      className="group flex min-h-[260px] flex-col rounded-[var(--radius-card)] p-8 text-white shadow-[var(--shadow-float)] transition-transform duration-500 ease-[cubic-bezier(.28,.11,.32,1)] hover:scale-[1.015]"
-      style={{ background: props.background }}
-    >
-      <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-white/75">
-        {props.eyebrow}
-      </p>
-      <h3 className="headline mt-3 text-[28px]">{props.title}</h3>
-      <p className="mt-3 text-[15px] leading-relaxed text-white/85">{props.body}</p>
-      <span className="mt-auto inline-flex w-fit items-center gap-1 rounded-full bg-white/20 px-5 py-2.5 pt-2.5 text-[15px] font-medium backdrop-blur transition-colors group-hover:bg-white/30">
-        {props.cta}
-        <span aria-hidden className="transition-transform group-hover:translate-x-0.5">
-          ›
-        </span>
-      </span>
-    </Link>
   );
 }
 

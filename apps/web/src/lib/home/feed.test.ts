@@ -111,3 +111,21 @@ describe("shortPlace and isTestData", () => {
     expect(isTestData("reuters.com via Wikipedia (CC BY-SA 4.0)")).toBe(false);
   });
 });
+
+describe("splitFeatured", () => {
+  const item = (key: string, unverified: boolean) =>
+    ({ key, unverified }) as unknown as import("./feed").FeedItem;
+
+  it("leads with the newest verified report and keeps the rest in order", async () => {
+    const { splitFeatured } = await import("./feed");
+    const { featured, rest } = splitFeatured([item("a", true), item("b", false), item("c", true)]);
+    expect(featured?.key).toBe("b");
+    expect(rest.map((x) => x.key)).toEqual(["a", "c"]);
+  });
+
+  it("falls back to the newest report, and to nothing when empty", async () => {
+    const { splitFeatured } = await import("./feed");
+    expect(splitFeatured([item("a", true), item("b", true)]).featured?.key).toBe("a");
+    expect(splitFeatured([])).toEqual({ featured: null, rest: [] });
+  });
+});

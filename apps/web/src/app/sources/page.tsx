@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Prose } from "@/components/Prose";
+import { HOME_IMAGES } from "@/lib/home/images";
 import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Data sources & licences" };
@@ -184,6 +185,41 @@ export default async function SourcesPage() {
                 </td>
                 <td>{s.use}</td>
                 <td>{s.license}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+
+      <section>
+        <h2>Images</h2>
+        <p>Satellite images and photographs on the home page, resized from Wikimedia Commons.</p>
+        <table>
+          <thead>
+            <tr>
+              <th>Image</th>
+              <th>Credit</th>
+              <th>Licence</th>
+            </tr>
+          </thead>
+          <tbody>
+            {Object.values(HOME_IMAGES).map((img) => (
+              <tr key={img.src}>
+                <td>
+                  <a href={img.sourceUrl} target="_blank" rel="noopener noreferrer">
+                    {img.caption}
+                  </a>
+                </td>
+                <td>{img.credit}</td>
+                <td>
+                  {img.licenseUrl ? (
+                    <a href={img.licenseUrl} target="_blank" rel="noopener noreferrer">
+                      {img.license}
+                    </a>
+                  ) : (
+                    img.license
+                  )}
+                </td>
               </tr>
             ))}
           </tbody>

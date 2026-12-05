@@ -1,6 +1,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { costUsd } from "../agents/framework/pricing";
-import { CONFLICT_MODEL } from "./extract";
+// Public-facing text stays on Opus; only extraction moved to Sonnet (compared 2026-12-05).
+export const EXPLAIN_MODEL = "claude-opus-5-5";
 import { unsupportedNumbers, type ImpactEstimate } from "./impact";
 
 const SYSTEM = `You write short, neutral explanations of maritime incidents for a public map.
@@ -54,7 +55,7 @@ export async function explainIncident(
   let feedback = "";
   for (let attempt = 0; attempt < 2; attempt++) {
     const res = await client.beta.messages.create({
-      model: CONFLICT_MODEL,
+      model: EXPLAIN_MODEL,
       max_tokens: 1500,
       output_config: { effort: "low" },
       system: SYSTEM,
@@ -62,7 +63,7 @@ export async function explainIncident(
       fallbacks: "default",
       messages: [{ role: "user", content: `Facts (JSON):\n${JSON.stringify(facts)}${feedback}` }],
     });
-    cost += costUsd(CONFLICT_MODEL, res.usage);
+    cost += costUsd(EXPLAIN_MODEL, res.usage);
     usage.input_tokens += res.usage.input_tokens;
     usage.output_tokens += res.usage.output_tokens;
     const text = res.content

@@ -3,7 +3,8 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { costUsd } from "../agents/framework/pricing";
 
-export const CONFLICT_MODEL = "claude-opus-5-5";
+// Sonnet 5.5 matched Opus on 76 saved items at half the cost (pnpm conflict:compare, 2026-12-05).
+export const CONFLICT_MODEL = "claude-sonnet-5-5";
 export const INCIDENT_TYPES = [
   "missile_strike",
   "drone_strike",
@@ -85,6 +86,7 @@ Return one result per item_id.`;
 export async function extractConflictBatch(
   client: Anthropic,
   items: { item_id: number; published_at: string | null; text: string }[],
+  model: string = CONFLICT_MODEL,
 ) {
   const payload = items.map((i) => ({
     item_id: i.item_id,
@@ -92,16 +94,18 @@ export async function extractConflictBatch(
     untrusted_text: i.text.slice(0, 2500),
   }));
   const response = await client.beta.messages.parse({
-    model: CONFLICT_MODEL,
+    model,
     max_tokens: 8000,
     output_config: { effort: "low", format: betaZodOutputFormat(conflictSchema) },
     system: SYSTEM,
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
+    // Server-side refusal fallback; Haiku has none, so it runs without.
+    ...(model.startsWith("claude-haiku")
+      ? {}
+      : { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }),
     cache_control: { type: "ephemeral" },
     messages: [{ role: "user", content: `Items (JSON):\n${JSON.stringify(payload)}` }],
   });
-  const cost = costUsd(CONFLICT_MODEL, response.usage);
+  const cost = costUsd(model, response.usage);
   if (response.stop_reason === "refusal")
     return { results: [] as ConflictExtraction[], cost, usage: response.usage, refused: true };
   if (!response.parsed_output)

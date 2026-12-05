@@ -3,7 +3,8 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 import { costUsd } from "../agents/framework/pricing";
 
-export const EXTRACTION_MODEL = "claude-opus-5-5";
+// Same choice as the conflict extraction (Sonnet 5.5, owner's decision 2026-12-05).
+export const EXTRACTION_MODEL = "claude-sonnet-5-5";
 export const WASTE_TYPES = ["plastic", "pet", "fishing_gear", "oil", "other"] as const;
 
 export const extractionSchema = z.object({

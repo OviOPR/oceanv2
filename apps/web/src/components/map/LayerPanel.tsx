@@ -33,22 +33,16 @@ function Swatch({ config }: { config: LayerConfig }) {
   );
 }
 
-function Status({ state, on }: { state?: LayerState; on: boolean }) {
-  if (!on) return null;
+function Status({ state }: { state?: LayerState }) {
   if (!state || state.loading) return <span className="text-muted">Loading…</span>;
-  if (state.error) return <span className="text-red-600 dark:text-red-400">{state.error}</span>;
+  if (state.error) return <span className="text-red-600">{state.error}</span>;
   const n = state.data?.features.length ?? 0;
-  if (n === 0) return <span className="text-muted">Nothing in this view yet</span>;
+  if (n === 0) return <span className="text-muted">None in view</span>;
   const unverified = state.data?.features.filter(isUnverified).length ?? 0;
   return (
-    <span className="text-muted">
+    <span className="text-muted tabular-nums">
       {n.toLocaleString("en")} in view
-      {unverified > 0 && (
-        <span className="text-amber-700 dark:text-amber-300">
-          {" "}
-          · {unverified.toLocaleString("en")} unverified (faded)
-        </span>
-      )}
+      {unverified > 0 && <span className="text-amber-700"> · {unverified} faded</span>}
       {state.data?.truncated && " · zoom in for all"}
     </span>
   );
@@ -101,20 +95,38 @@ function Row({
   onToggle: () => void;
 }) {
   const id = `layer-${config.id}`;
+  const [info, setInfo] = useState(false);
   return (
-    <li className="flex items-center gap-3 px-3 py-2.5">
-      <Swatch config={config} />
-      <label htmlFor={id} className="flex min-w-0 flex-1 cursor-pointer flex-col">
-        <span className="text-[14px] font-medium leading-tight">{config.label}</span>
-        <span className="text-[12px] leading-snug" aria-live="polite">
-          {on ? (
-            <Status state={state} on={on} />
-          ) : (
-            <span className="text-muted">{config.description}</span>
+    <li className="px-3 py-2.5">
+      <div className="flex items-center gap-3">
+        <Swatch config={config} />
+        <label htmlFor={id} className="flex min-w-0 flex-1 cursor-pointer flex-col">
+          <span className="text-[14px] font-medium leading-tight">{config.label}</span>
+          {on && (
+            <span className="mt-0.5 text-[12px] leading-snug" aria-live="polite">
+              <Status state={state} />
+            </span>
           )}
-        </span>
-      </label>
-      <Switch id={id} on={on} onChange={onToggle} label={config.label} />
+        </label>
+        <button
+          type="button"
+          onClick={() => setInfo((v) => !v)}
+          aria-expanded={info}
+          aria-controls={`${id}-info`}
+          aria-label={`About ${config.label}`}
+          className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-[12px] font-semibold italic transition-colors ${
+            info ? "bg-accent text-white" : "bg-fill text-muted hover:text-ink"
+          }`}
+        >
+          i
+        </button>
+        <Switch id={id} on={on} onChange={onToggle} label={config.label} />
+      </div>
+      {info && (
+        <p id={`${id}-info`} className="text-muted mt-2 pl-6 text-[12px] leading-snug">
+          {config.description}
+        </p>
+      )}
     </li>
   );
 }
@@ -175,7 +187,7 @@ function RailButton({
       aria-pressed={on}
       aria-label={config.label}
       title={config.label}
-      className={`group relative grid h-10 w-10 place-items-center rounded-full transition-colors ${on ? "text-ink" : "text-muted hover:bg-fill hover:text-ink"}`}
+      className={`group relative grid h-10 w-10 place-items-center rounded-full transition-colors ${on ? "text-ink" : "text-ink/70 hover:bg-fill hover:text-ink"}`}
       style={
         on
           ? {
@@ -190,7 +202,7 @@ function RailButton({
         className="h-[18px] w-[18px]"
         fill="none"
         stroke="currentColor"
-        strokeWidth="1.8"
+        strokeWidth="2"
         strokeLinecap="round"
         strokeLinejoin="round"
         aria-hidden
@@ -226,7 +238,7 @@ export function LayerPanel({ visible, layers, onToggle }: Props) {
       aria-label="Map layers"
       className="pointer-events-none absolute left-3 top-3 z-10 flex max-h-[calc(100%-1.5rem)] items-start gap-2"
     >
-      <nav className="material border-line pointer-events-auto flex flex-col items-center gap-1 rounded-full border p-1.5 shadow-[var(--shadow-float)]">
+      <nav className="bg-surface/95 border-line pointer-events-auto flex flex-col items-center gap-1 rounded-full border p-1.5 shadow-[var(--shadow-float)] backdrop-blur-xl">
         {RAIL.map((k, i) => (
           <div key={k} className="contents">
             {k === "overlap" && <span aria-hidden className="bg-line my-1 h-px w-6" />}
@@ -261,7 +273,7 @@ export function LayerPanel({ visible, layers, onToggle }: Props) {
           id="layer-panel"
           className="pointer-events-auto flex max-h-[calc(100dvh-8rem)] w-[min(20rem,calc(100vw-6rem))] flex-col gap-2 overflow-y-auto"
         >
-          <ul className="material border-line divide-line divide-y rounded-2xl border shadow-[var(--shadow-float)]">
+          <ul className="bg-surface/95 border-line divide-line divide-y rounded-2xl border shadow-[var(--shadow-float)] backdrop-blur-xl">
             {MAP_LAYER_IDS.map((id) => (
               <Row
                 key={id}
@@ -272,7 +284,7 @@ export function LayerPanel({ visible, layers, onToggle }: Props) {
               />
             ))}
           </ul>
-          <ul className="material border-line rounded-2xl border shadow-[var(--shadow-float)]">
+          <ul className="bg-surface/95 border-line rounded-2xl border shadow-[var(--shadow-float)] backdrop-blur-xl">
             <Row
               config={OVERLAP_LAYER}
               on={visible.overlap}
@@ -280,9 +292,8 @@ export function LayerPanel({ visible, layers, onToggle }: Props) {
               onToggle={() => onToggle("overlap")}
             />
           </ul>
-          <p className="text-muted px-2 text-[12px]">
-            Tap any feature for details and sources. Faded points are unverified agent reports and
-            may be noise.
+          <p className="bg-surface/90 text-muted rounded-xl px-3 py-2 text-[12px] backdrop-blur-xl">
+            Tap a point for details and sources. Faded = unverified, may be noise.
           </p>
         </div>
       )}

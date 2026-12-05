@@ -1,7 +1,8 @@
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { FEED_KIND_LABEL, formatFeedDate, type FeedItem } from "@/lib/home/feed";
 import { LAYERS } from "@/lib/map/layers";
-import { Icon, reportIcon } from "./icons";
+import { Icon } from "@/components/ui/Icon";
+import { reportIcon } from "@/lib/icons";
 
 const rgb = ([r, g, b]: [number, number, number], a = 1) => `rgb(${r} ${g} ${b} / ${a})`;
 

@@ -15,12 +15,13 @@ import {
   UNVERIFIED_ALPHA,
   type LayerConfig,
 } from "@/lib/map/layers";
-import { incidentIconUrl, timelineBounds, upTo } from "@/lib/map/incidents";
+import { timelineBounds, upTo } from "@/lib/map/incidents";
+import { markerIconUrl, reportIcon } from "@/lib/icons";
 import type { LayerState, MapFeature, MapFeatureCollection, Selection } from "@/lib/map/types";
 import { Timeline } from "./Timeline";
 import { FeatureDrawer } from "./FeatureDrawer";
 import { LayerPanel } from "./LayerPanel";
-import { isRegionId, REGIONS } from "@/lib/map/regions";
+import { isRegionId, regionAt, REGIONS, type RegionId } from "@/lib/map/regions";
 import { askAboutQuestion, toMapContext } from "@/lib/map/context";
 import { MAP_EXAMPLE_QUESTIONS } from "@/lib/chat/examples";
 import { Chat } from "@/components/chat/Chat";
@@ -104,30 +105,51 @@ function toDeckLayer(
   });
 }
 
-function incidentLayer(
+/** Agent report layers drawn as icon markers: the same icons as the home page cards. */
+type MarkerLayerId = "conflict" | "waste" | "pressure";
+const MARKERS: Record<MarkerLayerId, { typeKey: string; size: number }> = {
+  conflict: { typeKey: "incident_type", size: 30 },
+  pressure: { typeKey: "type", size: 26 },
+  waste: { typeKey: "waste_type", size: 22 },
+};
+const isMarkerLayer = (k: LayerKey): k is MarkerLayerId => k in MARKERS;
+
+function markerLayer(
+  id: MarkerLayerId,
   data: MapFeatureCollection,
   onClick: (info: PickingInfo<MapFeature>) => void,
 ) {
+  const { typeKey, size } = MARKERS[id];
   return new IconLayer<MapFeature>({
-    id: "conflict",
+    id,
     data: data.features.filter((f) => f.geometry.type === "Point"),
     pickable: true,
     autoHighlight: true,
     highlightColor: [255, 255, 255, 90],
     sizeUnits: "pixels",
-    getSize: (f) => (isUnverified(f) ? 24 : 30),
-    // Non-mask icons use only the alpha channel: unverified incidents are faded.
+    getSize: (f) => (isUnverified(f) ? Math.round(size * 0.8) : size),
+    // Non-mask icons use only the alpha channel: unverified reports are faded.
     getColor: (f) => [255, 255, 255, isUnverified(f) ? UNVERIFIED_ALPHA : 255],
     getPosition: (f) => f.geometry.coordinates as [number, number],
     getIcon: (f) => {
-      const type = String(f.properties.incident_type ?? "other");
-      return { id: type, url: incidentIconUrl(type), width: 48, height: 48, anchorY: 24 };
+      const type = String(f.properties[typeKey] ?? "other");
+      return {
+        id: `${id}-${reportIcon(id, type)}`,
+        url: markerIconUrl(id, type, LAYERS[id].color),
+        width: 48,
+        height: 48,
+        anchorY: 24,
+      };
     },
     onClick: onClick as never,
   });
 }
 
-export default function MapExplorer() {
+/** Basemap labels: English names, fewer of them, in quiet greys so the data stands out. */
+const HIDDEN_LABELS = /highway|road|path|shield|airport|label_other|label_village|waterway/;
+const LABEL_MIN_ZOOM: Record<string, number> = { label_city: 5, label_town: 7, label_state: 6 };
+
+export default function MapExplorer({ updated }: { updated?: string | null }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const overlayRef = useRef<MapboxOverlay | null>(null);
@@ -188,12 +210,10 @@ export default function MapExplorer() {
       timer = setTimeout(() => setBbox(boundsToBbox(map)), 250);
     };
     map.on("load", () => {
-      // Keep the (long) data attribution collapsed on phones; it opens on tap.
-      if (window.matchMedia("(max-width: 639px)").matches) {
-        containerRef.current
-          ?.querySelector(".maplibregl-ctrl-attrib")
-          ?.classList.remove("maplibregl-compact-show");
-      }
+      // Keep the (long) data attribution collapsed behind its (i); it opens on click.
+      containerRef.current
+        ?.querySelector(".maplibregl-ctrl-attrib")
+        ?.classList.remove("maplibregl-compact-show");
       update();
     });
     map.on("moveend", update);
@@ -204,6 +224,30 @@ export default function MapExplorer() {
         if (layer.type === "fill" && /water|ocean|sea/i.test(layer.id)) {
           map.setPaintProperty(layer.id, "fill-color", water);
         }
+        if (layer.type !== "symbol") continue;
+        if (HIDDEN_LABELS.test(layer.id)) {
+          map.setLayoutProperty(layer.id, "visibility", "none");
+          continue;
+        }
+        if (layer.layout?.["text-field"]) {
+          map.setLayoutProperty(layer.id, "text-field", [
+            "coalesce",
+            ["get", "name:en"],
+            ["get", "name:latin"],
+            ["get", "name"],
+          ]);
+        }
+        map.setPaintProperty(
+          layer.id,
+          "text-color",
+          layer.id.startsWith("water")
+            ? "#5b8fc7"
+            : /country/.test(layer.id)
+              ? "#5b6b82"
+              : "#8593a6",
+        );
+        const minZoom = LABEL_MIN_ZOOM[layer.id];
+        if (minZoom) map.setLayerZoomRange(layer.id, minZoom, 24);
       }
     });
     map.on("error", (e) => {
@@ -265,8 +309,9 @@ export default function MapExplorer() {
       .map((k) => {
         const data = layers[k]!.data!;
         if (k === "conflict") {
-          return incidentLayer({ ...data, features: upTo(data.features, timelineDay) }, onPick);
+          return markerLayer(k, { ...data, features: upTo(data.features, timelineDay) }, onPick);
         }
+        if (isMarkerLayer(k)) return markerLayer(k, data, onPick);
         return toDeckLayer(k === "overlap" ? OVERLAP_LAYER : LAYERS[k], data, onPick, dark);
       });
   }, [visible, layers, onPick, timelineDay, dark]);
@@ -277,6 +322,19 @@ export default function MapExplorer() {
   useEffect(() => {
     overlayRef.current?.setProps({ layers: deckLayers });
   }, [deckLayers]);
+
+  // Which sea the view is centred on, for the sea switcher.
+  const region = useMemo(() => {
+    if (!bbox) return null;
+    const [w, south, e, n] = bbox.split(",").map(Number) as [number, number, number, number];
+    return regionAt((w + e) / 2, (south + n) / 2);
+  }, [bbox]);
+  const goTo = (id: RegionId) => {
+    mapRef.current?.flyTo({ ...REGIONS[id].view, duration: 1200 });
+    const url = new URL(window.location.href);
+    url.searchParams.set("view", id);
+    window.history.replaceState(null, "", url);
+  };
 
   const toggle = (key: LayerKey) => setVisible((v) => ({ ...v, [key]: !v[key] }));
 
@@ -296,6 +354,7 @@ export default function MapExplorer() {
           </p>
         )}
         <LayerPanel visible={visible} layers={layers} onToggle={toggle} />
+        <SeaSwitcher region={region} onGo={goTo} updated={updated} />
         {visible.conflict && bounds && (
           <Timeline
             min={bounds.min}
@@ -357,5 +416,42 @@ export default function MapExplorer() {
         />
       </aside>
     </div>
+  );
+}
+
+/** Where am I: the two seas as a segmented control, and how fresh the agents' reports are. */
+function SeaSwitcher({
+  region,
+  onGo,
+  updated,
+}: {
+  region: RegionId | null;
+  onGo: (id: RegionId) => void;
+  updated?: string | null;
+}) {
+  return (
+    <nav
+      aria-label="Go to a sea"
+      className="material border-line absolute left-[4.25rem] top-3 z-[5] flex items-center gap-1 rounded-full border p-1 shadow-[var(--shadow-float)] sm:left-auto sm:right-3 sm:top-[3.75rem] lg:left-1/2 lg:right-auto lg:top-3 lg:-translate-x-1/2"
+    >
+      {(Object.keys(REGIONS) as RegionId[]).map((id) => (
+        <button
+          key={id}
+          type="button"
+          onClick={() => onGo(id)}
+          aria-current={region === id ? "location" : undefined}
+          className={`rounded-full px-3.5 py-1.5 text-[13px] font-medium transition-colors ${
+            region === id ? "bg-accent text-white" : "text-ink hover:bg-fill"
+          }`}
+        >
+          {REGIONS[id].name.replace("Mediterranean Sea", "Mediterranean")}
+        </button>
+      ))}
+      {updated && (
+        <span className="text-muted hidden whitespace-nowrap px-3 text-[12px] lg:inline">
+          Reports updated {updated}
+        </span>
+      )}
+    </nav>
   );
 }

@@ -2,7 +2,8 @@ import Link from "next/link";
 import { z } from "zod";
 import type { MapLayerId } from "@ocean/shared";
 import { HomeMapLoader } from "@/components/home/HomeMapLoader";
-import { Icon, type IconName } from "@/components/home/icons";
+import { Icon } from "@/components/ui/Icon";
+import type { IconName } from "@/lib/icons";
 import { ReportCard } from "@/components/home/ReportCard";
 import { askHref, EXAMPLE_QUESTIONS } from "@/lib/chat/examples";
 import {

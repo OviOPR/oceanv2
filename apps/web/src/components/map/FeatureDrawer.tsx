@@ -4,6 +4,9 @@ import { useEffect, useRef } from "react";
 import type { LayerConfig } from "@/lib/map/layers";
 import type { Selection } from "@/lib/map/types";
 import { StatusBadge } from "@/components/ui/StatusBadge";
+import { Icon } from "@/components/ui/Icon";
+import { formatFeedDate, shortPlace } from "@/lib/home/feed";
+import { reportIcon, type IconName } from "@/lib/icons";
 import { ImpactEstimate } from "./ImpactEstimate";
 
 interface Props {
@@ -32,6 +35,21 @@ const hostname = (url: string) => {
   }
 };
 
+/** The icon in the drawer header: the report's own icon, or the layer's. */
+function featureIcon(layerId: string, p: Record<string, unknown>): IconName {
+  if (layerId === "conflict") return reportIcon("conflict", String(p.incident_type ?? "other"));
+  if (layerId === "waste") return reportIcon("waste", String(p.waste_type ?? ""));
+  if (layerId === "pressure") return reportIcon("pressure", String(p.type ?? ""));
+  const byLayer: Record<string, IconName> = {
+    protected_areas: "shield",
+    species: "fish",
+    fishing: "ship",
+  };
+  return byLayer[layerId] ?? "alert";
+}
+
+const isoDay = (v: unknown) => (typeof v === "string" && /^\d{4}-\d{2}-\d{2}/.test(v) ? v : null);
+
 /** Grouped section with an uppercase caption, like an iOS inset list. */
 function Group({ title, children }: { title: string; children: React.ReactNode }) {
   return (
@@ -56,6 +74,12 @@ export function FeatureDrawer({ selection, config, onClose, onAsk }: Props) {
   }, [selection, onClose]);
 
   const status = String(p.status ?? "");
+  const [r, g, b] = config.color;
+  const tint = (a = 1) => `rgb(${r} ${g} ${b} / ${a})`;
+  const when = isoDay(p.occurred_at) ?? isoDay(p.last_observed) ?? isoDay(p.observed_at);
+  const place = shortPlace(typeof p.location_text === "string" ? p.location_text : null);
+  const meta = [when ? formatFeedDate(when) : null, place].filter(Boolean).join(" · ");
+  const sourceCount = Number(p.source_count) || (Array.isArray(p.sources) ? p.sources.length : 1);
   const confidence = Number(p.confidence);
   const sourceUrl = safeHttpUrl(p.source_url);
   const satellite = safeHttpUrl(p.satellite_link);
@@ -86,20 +110,34 @@ export function FeatureDrawer({ selection, config, onClose, onAsk }: Props) {
     >
       {/* grabber (phone sheet) */}
       <div aria-hidden className="bg-fill mx-auto mb-3 h-1.5 w-10 rounded-full sm:hidden" />
+      {/* Header in the same shape as the home page report cards. */}
       <div className="flex items-start justify-between gap-4 px-1">
         <div className="min-w-0">
-          <p className="text-muted text-[12px] font-medium">{config.label}</p>
-          <h2 id="feature-title" className="headline mt-0.5 break-words text-[22px]">
+          <div className="flex items-center gap-3">
+            <span
+              aria-hidden
+              className={`grid h-11 w-11 shrink-0 place-items-center rounded-2xl ${status === "unverified" ? "opacity-50" : ""}`}
+              style={{ background: tint(0.16), color: tint() }}
+            >
+              <Icon name={featureIcon(selection.layerId, p)} className="h-6 w-6" />
+            </span>
+            <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-[12px]">
+              <span className="text-muted font-semibold uppercase tracking-[0.06em]">
+                {config.label}
+              </span>
+              {status === "unverified" ? (
+                <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 font-semibold text-amber-700">
+                  Unverified — may be noise
+                </span>
+              ) : (
+                status && <StatusBadge status={status} />
+              )}
+            </div>
+          </div>
+          <h2 id="feature-title" className="headline mt-4 break-words text-[24px] leading-tight">
             {config.title(p)}
           </h2>
-          <div className="mt-2 flex flex-wrap items-center gap-2">
-            {status && <StatusBadge status={status} />}
-            {Number.isFinite(confidence) && (
-              <span className="text-muted text-[12px] tabular-nums">
-                {Math.round(confidence * 100)}% confidence
-              </span>
-            )}
-          </div>
+          {meta && <p className="text-muted mt-1.5 text-[13px]">{meta}</p>}
         </div>
         <button
           ref={closeRef}
@@ -121,10 +159,27 @@ export function FeatureDrawer({ selection, config, onClose, onAsk }: Props) {
         </button>
       </div>
 
+      <div className="border-line text-muted mt-4 flex items-center justify-between gap-3 border-y px-1 py-3 text-[12px]">
+        <span className="tabular-nums">
+          {sourceCount > 1 ? `${sourceCount} sources` : "1 source"}
+          {Number.isFinite(confidence) && ` · confidence ${Math.round(confidence * 100)}%`}
+        </span>
+        {sourceUrl && (
+          <a
+            href={sourceUrl}
+            target="_blank"
+            rel="noopener noreferrer nofollow"
+            className="text-accent shrink-0 text-[13px] font-medium"
+          >
+            Read source ›
+          </a>
+        )}
+      </div>
+
       {status === "unverified" && (
         <p
           role="note"
-          className="mt-4 rounded-2xl bg-amber-500/15 px-4 py-3 text-[13px] leading-snug text-amber-800 dark:text-amber-200"
+          className="mt-4 rounded-2xl bg-amber-500/15 px-4 py-3 text-[13px] leading-snug text-amber-800"
         >
           <strong className="font-semibold">Unverified — may be noise.</strong> An automated agent
           found this in news or social media. No independent source has confirmed it and no analyst

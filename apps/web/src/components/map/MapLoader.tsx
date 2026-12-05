@@ -10,6 +10,7 @@ const MapExplorer = dynamic(() => import("./MapExplorer"), {
   ),
 });
 
-export function MapLoader() {
-  return <MapExplorer />;
+/** `updated`: when the news agents last synced, e.g. "12 h ago" (null if unknown). */
+export function MapLoader({ updated }: { updated?: string | null }) {
+  return <MapExplorer updated={updated} />;
 }

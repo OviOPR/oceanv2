@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import { reviewEvent } from "./actions";
+import { approveEvent, rejectEvent } from "./actions";
 import { STATUS_STYLE, usd, when } from "./format";
 
 export const metadata: Metadata = { title: "Agents" };
@@ -169,20 +169,18 @@ export default async function AgentsAdminPage() {
                     {e.source_name}
                   </a>
                 </p>
-                <form action={reviewEvent} className="mt-1 flex gap-2">
+                <form className="mt-1 flex gap-2">
                   <input type="hidden" name="layer" value={e.layer} />
                   <input type="hidden" name="id" value={e.id} />
                   <button
-                    name="decision"
-                    value="approved"
+                    formAction={approveEvent}
                     className="rounded-full bg-[#34c759] px-4 py-1.5 text-sm font-semibold text-white hover:opacity-90"
                   >
                     Approve (publish)
                   </button>
                   <button
-                    name="decision"
-                    value="rejected"
-                    className="rounded-full bg-red-500/10 px-4 py-1.5 text-sm font-semibold text-red-700 hover:bg-red-500/20 dark:text-red-300"
+                    formAction={rejectEvent}
+                    className="rounded-full bg-red-500/10 px-4 py-1.5 text-sm font-semibold text-red-700 hover:bg-red-500/20"
                   >
                     Reject
                   </button>

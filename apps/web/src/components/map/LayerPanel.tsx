@@ -119,53 +119,148 @@ function Row({
   );
 }
 
+/** Line icons for the rail (24×24, stroked). */
+const ICONS: Record<LayerKey, React.ReactNode> = {
+  protected_areas: <path d="M12 3 19 6v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3Z" />,
+  species: (
+    <>
+      <path d="M5 19C5 11 11 5 19 5c0 8-6 14-14 14Z" />
+      <path d="m5 19 7-7" />
+    </>
+  ),
+  fishing: (
+    <>
+      <path d="M3 12c3-4 7-5 11-3l4-3v12l-4-3c-4 2-8 1-11-3Z" />
+      <path d="M8 11.5h.01" />
+    </>
+  ),
+  pressure: (
+    <>
+      <path d="M4 17a8 8 0 1 1 16 0" />
+      <path d="m12 17 4-5" />
+    </>
+  ),
+  waste: <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />,
+  conflict: <path d="M12 3 22 20H2L12 3Zm0 7v4m0 3h.01" />,
+  overlap: (
+    <>
+      <circle cx="9" cy="12" r="5" />
+      <circle cx="15" cy="12" r="5" />
+    </>
+  ),
+};
+
+const RAIL: LayerKey[] = [...MAP_LAYER_IDS, "overlap"];
+const configOf = (k: LayerKey) => (k === "overlap" ? OVERLAP_LAYER : LAYERS[k]);
+
+function RailButton({
+  layer,
+  on,
+  state,
+  onToggle,
+}: {
+  layer: LayerKey;
+  on: boolean;
+  state?: LayerState;
+  onToggle: () => void;
+}) {
+  const config = configOf(layer);
+  const [r, g, b] = config.color;
+  const busy = on && (!state || state.loading);
+  const failed = on && !!state?.error;
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-pressed={on}
+      aria-label={config.label}
+      title={config.label}
+      className={`group relative grid h-10 w-10 place-items-center rounded-full transition-colors ${on ? "text-ink" : "text-muted hover:bg-fill hover:text-ink"}`}
+      style={
+        on
+          ? {
+              background: `rgba(${r},${g},${b},0.22)`,
+              boxShadow: `inset 0 0 0 2px rgb(${r},${g},${b})`,
+            }
+          : undefined
+      }
+    >
+      <svg
+        viewBox="0 0 24 24"
+        className="h-[18px] w-[18px]"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden
+      >
+        {ICONS[layer]}
+      </svg>
+      {(busy || failed) && (
+        <span
+          aria-hidden
+          className={`absolute right-0.5 top-0.5 h-2 w-2 rounded-full ${failed ? "bg-red-500" : "bg-accent animate-pulse"}`}
+        />
+      )}
+      {/* Hover label (desktop); touch users get the details panel. */}
+      <span
+        aria-hidden
+        className="material border-line pointer-events-none absolute left-full top-1/2 ml-3 hidden -translate-y-1/2 whitespace-nowrap rounded-full border px-3 py-1 text-[12px] font-medium opacity-0 shadow-[var(--shadow-float)] transition-opacity group-hover:opacity-100 sm:block"
+      >
+        {config.label}
+      </span>
+    </button>
+  );
+}
+
 export function LayerPanel({ visible, layers, onToggle }: Props) {
   const [open, setOpen] = useState(true);
-  // Start collapsed on phones so the map is visible.
+  // Start with only the rail on phones so the map is visible.
   useEffect(() => {
     if (window.matchMedia("(max-width: 639px)").matches) setOpen(false);
   }, []);
 
-  const active = (Object.keys(visible) as LayerKey[]).filter((k) => visible[k]).length;
-
   return (
-    <aside className="absolute left-3 top-3 z-10 flex max-h-[calc(100%-1.5rem)] w-[min(21rem,calc(100%-1.5rem))] flex-col">
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-expanded={open}
-        aria-controls="layer-panel"
-        className="material border-line flex items-center justify-between rounded-2xl border px-4 py-2.5 text-[14px] font-semibold shadow-[var(--shadow-float)]"
-      >
-        <span className="flex items-center gap-2">
+    <aside
+      aria-label="Map layers"
+      className="pointer-events-none absolute left-3 top-3 z-10 flex max-h-[calc(100%-1.5rem)] items-start gap-2"
+    >
+      <nav className="material border-line pointer-events-auto flex flex-col items-center gap-1 rounded-full border p-1.5 shadow-[var(--shadow-float)]">
+        {RAIL.map((k, i) => (
+          <div key={k} className="contents">
+            {k === "overlap" && <span aria-hidden className="bg-line my-1 h-px w-6" />}
+            <RailButton layer={k} on={visible[k]} state={layers[k]} onToggle={() => onToggle(k)} />
+            {i === RAIL.length - 1 && <span aria-hidden className="bg-line my-1 h-px w-6" />}
+          </div>
+        ))}
+        <button
+          type="button"
+          onClick={() => setOpen((o) => !o)}
+          aria-expanded={open}
+          aria-controls="layer-panel"
+          aria-label={open ? "Hide layer details" : "Show layer details"}
+          title="Layer details"
+          className={`grid h-10 w-10 place-items-center rounded-full transition-colors ${open ? "bg-ink text-canvas" : "text-muted hover:bg-fill hover:text-ink"}`}
+        >
           <svg
             viewBox="0 0 24 24"
-            className="h-4 w-4"
+            className="h-[18px] w-[18px]"
             fill="none"
             stroke="currentColor"
             strokeWidth="1.8"
+            strokeLinecap="round"
             aria-hidden
           >
-            <path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5" strokeLinejoin="round" />
+            <path d="M4 6h16M4 12h16M4 18h10" />
           </svg>
-          Layers
-          <span className="bg-fill text-muted rounded-full px-2 text-[12px] font-medium">
-            {active}
-          </span>
-        </span>
-        <svg
-          viewBox="0 0 24 24"
-          className={`text-muted h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          aria-hidden
-        >
-          <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
-        </svg>
-      </button>
+        </button>
+      </nav>
       {open && (
-        <div id="layer-panel" className="mt-2 flex min-h-0 flex-col gap-2 overflow-y-auto">
+        <div
+          id="layer-panel"
+          className="pointer-events-auto flex max-h-[calc(100dvh-8rem)] w-[min(20rem,calc(100vw-6rem))] flex-col gap-2 overflow-y-auto"
+        >
           <ul className="material border-line divide-line divide-y rounded-2xl border shadow-[var(--shadow-float)]">
             {MAP_LAYER_IDS.map((id) => (
               <Row

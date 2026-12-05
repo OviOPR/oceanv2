@@ -204,7 +204,11 @@ export function Chat({
           <NereusMark size={28} className="shrink-0" />
           <div className="min-w-0 flex-1">
             <h2 className="text-[15px] font-semibold leading-tight">Ask Nereus</h2>
-            <p className="text-muted truncate text-[12px]">Knows what&apos;s on your map</p>
+            <p className="text-muted truncate text-[12px]">
+              {getMapContext
+                ? "Knows what\u2019s on your map"
+                : "AI assistant · answers from our data"}
+            </p>
           </div>
           {onClose && (
             <button
@@ -231,9 +235,9 @@ export function Chat({
         {messages.length === 0 && panel ? (
           <div className="flex flex-col gap-4 pt-2">
             <p className="text-muted text-[14px] leading-relaxed">
-              Ask about the ocean in general, or about what you see on the map: the area in view,
-              the layers you have on and the point you selected. Every answer comes from our data,
-              with sources.
+              {getMapContext
+                ? "Ask about the ocean in general, or about what you see on the map: the area in view, the layers you have on and the point you selected. Every answer comes from our data, with sources."
+                : "Ask about protected areas, wildlife, pollution or incidents in the Black Sea and the Mediterranean. Every answer comes from our data, with sources. If the data doesn\u2019t cover it, Nereus says so."}
             </p>
             <ul className="flex flex-col gap-2">
               {examples.map((q) => (
@@ -354,7 +358,7 @@ export function Chat({
             rows={1}
             maxLength={4000}
             placeholder={
-              panel
+              getMapContext
                 ? "Ask about this area, or anything else…"
                 : "Ask about protected areas, species, fishing…"
             }

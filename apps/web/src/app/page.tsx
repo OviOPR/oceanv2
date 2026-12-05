@@ -3,6 +3,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { z } from "zod";
 import type { MapLayerId } from "@ocean/shared";
+import { AssistantLauncher } from "@/components/home/AssistantLauncher";
 import { HomeMapLoader } from "@/components/home/HomeMapLoader";
 import { ReportCard } from "@/components/home/ReportCard";
 import { askHref, EXAMPLE_QUESTIONS } from "@/lib/chat/examples";
@@ -507,6 +508,7 @@ export default async function Home() {
           </li>
         </ol>
       </section>
+      <AssistantLauncher />
     </main>
   );
 }
